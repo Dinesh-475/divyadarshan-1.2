@@ -122,6 +122,14 @@
 <span class="material-symbols-outlined" data-icon="calendar_month">calendar_month</span>
 <span class="text-sm font-medium">Bookings</span>
 </a>
+<a class="sidebar-link flex items-center gap-3 text-slate-600 dark:text-slate-400 px-4 py-3 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 rounded-lg transition-all duration-300 ease-in-out cursor-pointer" onclick="showAdminSection('ticket-control', this)">
+<span class="material-symbols-outlined" data-icon="pause_circle">pause_circle</span>
+<span class="text-sm font-medium">Ticket Control</span>
+</a>
+<a class="sidebar-link flex items-center gap-3 text-slate-600 dark:text-slate-400 px-4 py-3 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 rounded-lg transition-all duration-300 ease-in-out cursor-pointer" onclick="showAdminSection('temple-requests', this)">
+<span class="material-symbols-outlined" data-icon="temple_hindu">temple_hindu</span>
+<span class="text-sm font-medium">Temple Requests</span>
+</a>
 <a class="sidebar-link flex items-center gap-3 text-slate-600 dark:text-slate-400 px-4 py-3 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 rounded-lg transition-all duration-300 ease-in-out cursor-pointer" onclick="openEmergencyPanel()">
 <span class="material-symbols-outlined" data-icon="warning">warning</span>
 <span class="text-sm font-medium">Emergency</span>
@@ -230,6 +238,26 @@
 <p class="text-sm font-medium text-slate-500 mb-1">Parking Availability</p>
 <h3 id="parking-availability-kpi" class="text-2xl font-black text-indigo-900">45 Slots</h3>
 </div>
+<div class="md:col-span-2 lg:col-span-4 bg-surface-container-lowest p-6 rounded-lg shadow-sm shadow-indigo-900/5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+<div class="space-y-2">
+<div class="flex items-center gap-3 flex-wrap">
+<span class="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
+<span class="material-symbols-outlined text-base text-primary">confirmation_number</span>
+Global Ticket Booking
+</span>
+<span id="dashboard-booking-control-badge" class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
+<span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+Active
+</span>
+</div>
+<p id="dashboard-booking-control-copy" class="text-sm text-slate-500 max-w-3xl">Bookings are currently active across the main site and all temple microsites.</p>
+</div>
+<div class="flex items-center gap-3">
+<button onclick="showAdminSection('ticket-control', document.querySelector('[onclick*=&quot;ticket-control&quot;]'))" class="px-5 py-3 rounded-lg bg-primary text-white text-sm font-bold shadow-sm shadow-indigo-900/10 hover:bg-indigo-700 transition-colors">
+Manage Ticket Control
+</button>
+</div>
+</div>
 </section>
 <!-- 2. Live Crowd Control & 4. Emergency/Parking (Integrated Layout) -->
 <div id="admin-section-crowd-parking" class="admin-section grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -320,6 +348,34 @@
         </table>
     </div>
 </div>
+<div class="lg:col-span-3 bg-surface-container-lowest p-6 rounded-lg shadow-sm shadow-indigo-900/5 mt-8">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h2 class="text-lg font-bold">Pending Temple Approvals</h2>
+            <p class="text-sm text-slate-500 mt-1">Approve a temple here to make its micro-site and temple admin access go live.</p>
+        </div>
+        <button onclick="loadAdminTempleRegistrations(true)" class="text-xs font-bold text-primary hover:underline">Refresh Queue</button>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left">
+            <thead class="bg-surface-container-low text-[10px] uppercase tracking-wider text-slate-500 font-black">
+                <tr>
+                    <th class="px-6 py-3">Temple</th>
+                    <th class="px-6 py-3">Religion</th>
+                    <th class="px-6 py-3">City</th>
+                    <th class="px-6 py-3">Submitted</th>
+                    <th class="px-6 py-3">Status</th>
+                    <th class="px-6 py-3 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="dashboard-temple-approvals" class="divide-y divide-surface-container-low">
+                <tr>
+                    <td colspan="6" class="px-6 py-8 text-center text-slate-400 text-xs">Loading temple approval queue...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
 </div>
 </div>
 </div>
@@ -356,6 +412,214 @@
     <!-- Rendered via JS -->
 </tbody>
 </table>
+</div>
+</section>
+<section id="admin-section-temple-requests" class="admin-section space-y-8">
+<div class="bg-surface-container-lowest rounded-lg shadow-sm shadow-indigo-900/5 overflow-hidden">
+    <div class="px-8 py-6 border-b border-surface-container-low flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <h2 class="text-lg font-bold text-indigo-900">Temple Approval Requests</h2>
+            <p class="text-sm text-slate-500 mt-1">Approve a registered temple here before its microsite and temple-admin portal go live.</p>
+        </div>
+        <button onclick="loadAdminTempleRegistrations(true)" class="px-4 py-2 rounded-lg bg-primary text-white text-xs font-bold hover:bg-indigo-700 transition-colors">Refresh Queue</button>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left">
+            <thead class="bg-surface-container-low text-[10px] uppercase tracking-wider text-slate-500 font-black">
+                <tr>
+                    <th class="px-6 py-3">Temple</th>
+                    <th class="px-6 py-3">Religion</th>
+                    <th class="px-6 py-3">City</th>
+                    <th class="px-6 py-3">Submitted</th>
+                    <th class="px-6 py-3">Status</th>
+                    <th class="px-6 py-3 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="temple-requests-pending-list" class="divide-y divide-surface-container-low">
+                <tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-xs">Loading temple approval queue...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="bg-surface-container-lowest rounded-lg shadow-sm shadow-indigo-900/5 p-8">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <h2 class="text-lg font-bold text-indigo-900">Approved Temple Admin Portals</h2>
+            <p class="text-sm text-slate-500 mt-1">Once approved, use these links to open the temple microsite or go directly to the temple-admin login portal.</p>
+        </div>
+    </div>
+    <div id="approved-temple-portals" class="mt-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div class="col-span-full bg-surface-container-low rounded-2xl p-6 text-sm text-slate-400 text-center">Approved temple admin portals will appear here after approval.</div>
+    </div>
+</div>
+</section>
+<section id="admin-section-ticket-control" data-display="block" class="admin-section bg-surface-container-lowest rounded-lg shadow-sm shadow-indigo-900/5 overflow-hidden">
+<div class="px-8 py-6 border-b border-surface-container-low flex flex-wrap items-start justify-between gap-4">
+<div>
+<h2 class="text-lg font-bold text-indigo-900">Ticket Management</h2>
+<p class="text-sm text-slate-500 mt-1">Control live ticket inventory, booking availability, and platform-wide booking state from one place.</p>
+</div>
+<div id="ticket-control-status-pill" class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-700">
+<span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+Bookings Active
+</div>
+</div>
+<div class="p-8 space-y-8 bg-surface-container-lowest">
+<div class="grid grid-cols-1 xl:grid-cols-[1.2fr_0.8fr] gap-8">
+<div class="space-y-6">
+<div class="bg-surface-container-low rounded-2xl p-6 space-y-5">
+<div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+<div>
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Current Platform Status</p>
+<h3 id="ticket-control-hero-title" class="text-2xl font-black text-indigo-900 mt-2">Ticket Booking is Active</h3>
+<p id="ticket-control-hero-copy" class="text-sm text-slate-500 mt-2 max-w-2xl">Pilgrims can continue booking on the main platform and all temple microsites.</p>
+</div>
+<button id="ticket-control-toggle-btn" onclick="handleTicketControlToggle()" class="px-5 py-3 rounded-lg bg-red-600 text-white text-sm font-bold shadow-sm shadow-red-900/10 hover:bg-red-700 transition-colors">
+Pause Ticket Booking
+</button>
+</div>
+<div id="ticket-control-login-hint" class="hidden rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+This control needs a fresh admin login before changes can be saved locally.
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div class="bg-white rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Pause Reason</p>
+<textarea id="ticket-control-reason" rows="4" class="mt-3 w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm text-slate-700 focus:ring-2 focus:ring-primary/20 outline-none resize-none" placeholder="Optional note shown to pilgrims when booking is paused."></textarea>
+</div>
+<div class="bg-white rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Scheduled Resume</p>
+<input id="ticket-control-resume-at" type="datetime-local" class="mt-3 w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm text-slate-700 focus:ring-2 focus:ring-primary/20 outline-none"/>
+<p class="text-xs text-slate-400 mt-3">Leave empty for a manual resume. If set, the server will auto-resume when the time is reached.</p>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<div class="bg-surface-container-low rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Current State</p>
+<p id="ticket-control-stat-state" class="text-2xl font-black text-indigo-900 mt-3">Active</p>
+<p class="text-xs text-slate-400 mt-2">Live sync from the booking-control API.</p>
+</div>
+<div class="bg-surface-container-low rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Last Updated</p>
+<p id="ticket-control-stat-updated" class="text-lg font-black text-indigo-900 mt-3">Just now</p>
+<p class="text-xs text-slate-400 mt-2">Shows when pause or resume was last applied.</p>
+</div>
+<div class="bg-surface-container-low rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Scheduled Resume</p>
+<p id="ticket-control-stat-resume" class="text-lg font-black text-indigo-900 mt-3">Manual</p>
+<p class="text-xs text-slate-400 mt-2">Blank means admins will resume it themselves.</p>
+</div>
+</div>
+</div>
+<div class="space-y-6">
+<div class="bg-surface-container-low rounded-2xl shadow-sm shadow-indigo-900/5 overflow-hidden">
+<div class="px-5 py-4 border-b border-surface-container-low flex items-center justify-between gap-3">
+<div>
+<h3 class="font-bold text-indigo-900">Audit Log</h3>
+<p class="text-xs text-slate-400 mt-1">Recent pause and resume actions across the platform.</p>
+</div>
+<button onclick="loadAdminBookingControl(true)" class="px-4 py-2 rounded-lg bg-white text-xs font-bold text-primary hover:bg-primary/5 transition-colors">Refresh</button>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left">
+<thead class="bg-white text-[10px] uppercase tracking-wider text-slate-500 font-black">
+<tr>
+<th class="px-5 py-3">Timestamp</th>
+<th class="px-5 py-3">Admin</th>
+<th class="px-5 py-3">Action</th>
+<th class="px-5 py-3">Reason</th>
+</tr>
+</thead>
+<tbody id="ticket-control-audit-list" class="divide-y divide-surface-container-low">
+<tr>
+<td colspan="4" class="px-5 py-8 text-center text-sm text-slate-400">Loading ticket control history...</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="bg-surface-container-low rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">What Stays Live</p>
+<ul class="mt-4 space-y-3 text-sm text-slate-600">
+<li class="flex items-start gap-3"><span class="material-symbols-outlined text-primary text-[18px] mt-0.5">check_circle</span><span>Existing bookings, ticket downloads, check-ins, and slot visibility continue to work.</span></li>
+<li class="flex items-start gap-3"><span class="material-symbols-outlined text-primary text-[18px] mt-0.5">check_circle</span><span>Main-site browsing, temple microsites, maps, search, and admin tools remain available.</span></li>
+<li class="flex items-start gap-3"><span class="material-symbols-outlined text-primary text-[18px] mt-0.5">check_circle</span><span>Only new booking creation is paused when this control is turned off.</span></li>
+</ul>
+</div>
+</div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-4">
+<div class="bg-surface-container-low rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Total Tickets</p>
+<p id="admin-ticket-stat-total" class="text-3xl font-black text-indigo-900 mt-3">0</p>
+</div>
+<div class="bg-surface-container-low rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Total Bookings</p>
+<p id="admin-ticket-stat-bookings" class="text-3xl font-black text-indigo-900 mt-3">0</p>
+</div>
+<div class="bg-surface-container-low rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Available Seats</p>
+<p id="admin-ticket-stat-seats" class="text-3xl font-black text-indigo-900 mt-3">0</p>
+</div>
+<div class="bg-surface-container-low rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Sold Out</p>
+<p id="admin-ticket-stat-soldout" class="text-3xl font-black text-indigo-900 mt-3">0</p>
+</div>
+<div class="bg-surface-container-low rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Open</p>
+<p id="admin-ticket-stat-open" class="text-3xl font-black text-indigo-900 mt-3">0</p>
+</div>
+<div class="bg-surface-container-low rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+<p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Closed</p>
+<p id="admin-ticket-stat-closed" class="text-3xl font-black text-indigo-900 mt-3">0</p>
+</div>
+</div>
+
+<div class="bg-surface-container-low rounded-2xl shadow-sm shadow-indigo-900/5 overflow-hidden">
+<div class="px-6 py-5 border-b border-surface-container-low flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+<div>
+<h3 class="text-lg font-black text-indigo-900">Live Ticket Inventory</h3>
+<p class="text-sm text-slate-500 mt-1">Create, edit, open, close, block, sell out, and adjust live inventory for your temple tickets.</p>
+</div>
+<div class="flex flex-col md:flex-row gap-3 w-full lg:w-auto">
+<div class="flex items-center bg-white rounded-xl px-4 py-3 gap-2 shadow-sm shadow-indigo-900/5 min-w-[240px]">
+<span class="material-symbols-outlined text-slate-400 text-base">search</span>
+<input id="admin-ticket-search" type="text" placeholder="Search event or ticket type" class="w-full bg-transparent border-none focus:ring-0 text-sm text-slate-700 placeholder:text-slate-400"/>
+</div>
+<select id="admin-ticket-filter" class="bg-white rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 border-none focus:ring-2 focus:ring-primary/20 shadow-sm shadow-indigo-900/5 min-w-[180px]">
+<option value="ALL">All statuses</option>
+<option value="OPEN">Open</option>
+<option value="CLOSED">Closed</option>
+<option value="BLOCKED">Blocked</option>
+<option value="SOLD_OUT">Sold Out</option>
+</select>
+<button onclick="openAdminTicketModal('create')" class="px-5 py-3 rounded-xl bg-primary text-white text-sm font-bold shadow-sm shadow-indigo-900/10 hover:bg-indigo-700 transition-colors whitespace-nowrap">
+Create Ticket
+</button>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left">
+<thead class="bg-white text-[10px] uppercase tracking-wider text-slate-500 font-black">
+<tr>
+<th class="px-6 py-4">Event</th>
+<th class="px-6 py-4">Type</th>
+<th class="px-6 py-4">Seats</th>
+<th class="px-6 py-4">Booked</th>
+<th class="px-6 py-4">Price</th>
+<th class="px-6 py-4">Status</th>
+<th class="px-6 py-4 text-right">Actions</th>
+</tr>
+</thead>
+<tbody id="admin-ticket-list" class="divide-y divide-surface-container-low">
+<tr>
+<td colspan="7" class="px-6 py-10 text-center text-sm text-slate-400">Loading ticket inventory...</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
 </div>
 </section>
 <!-- 5. Temple Location Map (context-aware) -->
@@ -617,6 +881,119 @@
             <button onclick="closePersonalDetails()" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700">Cancel</button>
             <button onclick="savePersonalDetails()" class="px-6 py-2 bg-primary hover:bg-primary-dim text-white text-xs font-bold rounded-lg shadow-md transition-colors">Save Details</button>
         </div>
+</div>
+</div>
+
+<div id="ticket-control-confirm-modal" onclick="if(event.target===this) closeTicketControlConfirm()" class="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center opacity-0 transition-opacity duration-300">
+    <div class="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300">
+        <div class="px-6 py-5 bg-surface-container-lowest border-b border-surface-container-low">
+            <div class="flex items-center gap-3">
+                <div class="h-11 w-11 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
+                    <span class="material-symbols-outlined">pause_circle</span>
+                </div>
+                <div>
+                    <h3 class="font-black text-lg text-indigo-900">Confirm Ticket Control Update</h3>
+                    <p id="ticket-control-confirm-copy" class="text-sm text-slate-500 mt-1">This will update the booking state across the platform.</p>
+                </div>
+            </div>
+        </div>
+        <div class="px-6 py-5 space-y-4">
+            <div class="rounded-xl bg-surface-container-low p-4 text-sm text-slate-600">
+                Existing bookings are not affected. New bookings on the macro-site and temple microsites will follow this change immediately.
+            </div>
+            <div>
+                <p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Reason for pilgrims</p>
+                <p id="ticket-control-confirm-reason" class="text-sm text-slate-700 mt-2">No reason provided.</p>
+            </div>
+            <div>
+                <p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Scheduled resume</p>
+                <p id="ticket-control-confirm-resume" class="text-sm text-slate-700 mt-2">Manual resume</p>
+            </div>
+        </div>
+        <div class="px-6 py-4 bg-surface-container-low flex justify-end gap-3">
+            <button onclick="closeTicketControlConfirm()" class="px-4 py-2 text-sm font-bold text-slate-500 hover:text-slate-700">Cancel</button>
+            <button id="ticket-control-confirm-submit" onclick="submitAdminBookingControlChange()" class="px-5 py-2.5 rounded-lg bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition-colors">Confirm Pause</button>
+        </div>
+    </div>
+</div>
+
+<div id="admin-ticket-modal" onclick="if(event.target===this) closeAdminTicketModal()" class="fixed inset-0 z-[125] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center opacity-0 transition-opacity duration-300 p-4">
+    <div class="bg-white rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300">
+        <div class="px-6 py-5 bg-surface-container-lowest border-b border-surface-container-low flex items-center justify-between gap-4">
+            <div>
+                <p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Ticket Management</p>
+                <h3 id="admin-ticket-modal-title" class="font-black text-xl text-indigo-900 mt-2">Create Ticket</h3>
+            </div>
+            <button onclick="closeAdminTicketModal()" class="w-10 h-10 rounded-full bg-white shadow-sm shadow-indigo-900/5 flex items-center justify-center text-slate-500 hover:text-red-500 transition-colors">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        <form id="admin-ticket-form" class="p-6 space-y-6">
+            <input id="admin-ticket-edit-id" type="hidden"/>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-[11px] uppercase tracking-[0.2em] font-black text-slate-500 mb-2">Event Name</label>
+                    <input id="admin-ticket-event-name" type="text" class="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm text-slate-700 focus:ring-2 focus:ring-primary/20 outline-none" required/>
+                </div>
+                <div>
+                    <label class="block text-[11px] uppercase tracking-[0.2em] font-black text-slate-500 mb-2">Ticket Type</label>
+                    <input id="admin-ticket-type-field" type="text" class="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm text-slate-700 focus:ring-2 focus:ring-primary/20 outline-none" required/>
+                </div>
+                <div>
+                    <label class="block text-[11px] uppercase tracking-[0.2em] font-black text-slate-500 mb-2">Price</label>
+                    <input id="admin-ticket-price-field" type="number" min="0" step="1" class="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm text-slate-700 focus:ring-2 focus:ring-primary/20 outline-none" required/>
+                </div>
+                <div>
+                    <label class="block text-[11px] uppercase tracking-[0.2em] font-black text-slate-500 mb-2">Total Seats</label>
+                    <input id="admin-ticket-seats-field" type="number" min="0" step="1" class="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm text-slate-700 focus:ring-2 focus:ring-primary/20 outline-none" required/>
+                </div>
+                <div>
+                    <label class="block text-[11px] uppercase tracking-[0.2em] font-black text-slate-500 mb-2">Booking Limit</label>
+                    <input id="admin-ticket-limit-field" type="number" min="1" step="1" class="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm text-slate-700 focus:ring-2 focus:ring-primary/20 outline-none" required/>
+                </div>
+                <div>
+                    <label class="block text-[11px] uppercase tracking-[0.2em] font-black text-slate-500 mb-2">Status</label>
+                    <select id="admin-ticket-status-field" class="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm text-slate-700 focus:ring-2 focus:ring-primary/20 outline-none">
+                        <option value="OPEN">Open</option>
+                        <option value="CLOSED">Closed</option>
+                        <option value="BLOCKED">Blocked</option>
+                        <option value="SOLD_OUT">Sold Out</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] uppercase tracking-[0.2em] font-black text-slate-500 mb-2">Event Date</label>
+                    <input id="admin-ticket-date-field" type="date" class="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm text-slate-700 focus:ring-2 focus:ring-primary/20 outline-none"/>
+                </div>
+                <div>
+                    <label class="block text-[11px] uppercase tracking-[0.2em] font-black text-slate-500 mb-2">Event Time / Slot</label>
+                    <input id="admin-ticket-time-field" type="text" placeholder="Morning Darshan · 06:00 AM" class="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm text-slate-700 focus:ring-2 focus:ring-primary/20 outline-none"/>
+                </div>
+            </div>
+            <div>
+                <label class="block text-[11px] uppercase tracking-[0.2em] font-black text-slate-500 mb-2">Description</label>
+                <textarea id="admin-ticket-description-field" rows="4" class="w-full bg-surface-container-low border-none rounded-xl px-4 py-3 text-sm text-slate-700 focus:ring-2 focus:ring-primary/20 outline-none resize-none" placeholder="Add event highlights, darshan notes, or booking instructions."></textarea>
+            </div>
+        </form>
+        <div class="px-6 py-4 bg-surface-container-low flex justify-end gap-3">
+            <button onclick="closeAdminTicketModal()" class="px-4 py-2 text-sm font-bold text-slate-500 hover:text-slate-700">Cancel</button>
+            <button id="admin-ticket-form-submit" onclick="submitAdminTicketForm()" class="px-5 py-2.5 rounded-lg bg-primary text-white text-sm font-bold hover:bg-indigo-700 transition-colors">Save Ticket</button>
+        </div>
+    </div>
+</div>
+
+<div id="admin-ticket-delete-modal" onclick="if(event.target===this) closeAdminTicketDeleteModal()" class="fixed inset-0 z-[126] bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center opacity-0 transition-opacity duration-300 p-4">
+    <div class="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300">
+        <div class="px-6 py-5 border-b border-surface-container-low bg-surface-container-lowest">
+            <h3 class="font-black text-xl text-indigo-900">Delete Ticket</h3>
+            <p class="text-sm text-slate-500 mt-2">This action permanently removes the ticket if there are no confirmed bookings against it.</p>
+        </div>
+        <div class="px-6 py-5">
+            <p id="admin-ticket-delete-copy" class="text-sm text-slate-700">Are you sure you want to remove this ticket?</p>
+        </div>
+        <div class="px-6 py-4 bg-surface-container-low flex justify-end gap-3">
+            <button onclick="closeAdminTicketDeleteModal()" class="px-4 py-2 text-sm font-bold text-slate-500 hover:text-slate-700">Cancel</button>
+            <button onclick="deleteAdminTicketConfirmed()" class="px-5 py-2.5 rounded-lg bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition-colors">Delete Ticket</button>
+        </div>
     </div>
 </div>
 
@@ -675,6 +1052,846 @@ function getLiveParkingData() {
 }
 
 let currentIntensity = 'Medium';
+const bookingControlSessionKey = 'divyaAdminControlLocal';
+let adminBookingControlState = {
+    paused: false,
+    reason: '',
+    pausedAt: null,
+    resumeAt: null,
+    adminId: '',
+    audit: []
+};
+let adminBookingControlPendingPausedState = false;
+let adminBookingControlStream = null;
+let adminBookingsStream = null;
+let adminBookingsCache = [];
+let adminBookingsSummary = {
+    totalBookings: 0,
+    confirmed: 0,
+    pending: 0,
+    online: 0,
+    offline: 0
+};
+let adminTicketManagementState = {
+    tickets: [],
+    summary: {
+        totalTickets: 0,
+        totalBookings: 0,
+        availableSeats: 0,
+        soldOutEvents: 0,
+        activeEvents: 0,
+        closedEvents: 0,
+        blockedEvents: 0,
+        revenue: 0
+    },
+    query: '',
+    filter: 'ALL',
+    editingId: null,
+    deletingId: null
+};
+let adminTicketStream = null;
+let adminTempleRegistrationState = {
+    pending: [],
+    approved: []
+};
+
+function getBookingControlSession() {
+    try {
+        return JSON.parse(sessionStorage.getItem(bookingControlSessionKey) || 'null');
+    } catch (error) {
+        return null;
+    }
+}
+
+function bookingControlHeaders() {
+    const session = getBookingControlSession();
+    if (!session?.secret) return null;
+    return {
+        'content-type': 'application/json',
+        'x-booking-pause-secret': session.secret,
+        'x-admin-id': session.identity || 'localadmin'
+    };
+}
+
+function formatAdminDateTime(value) {
+    if (!value) return 'Not set';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Not set';
+    return date.toLocaleString([], {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit'
+    });
+}
+
+function formatAdminDate(value) {
+    if (!value) return 'Pending date';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleDateString([], {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+    });
+}
+
+function getAdminTempleName(context) {
+    return context === 'manjunatha' ? 'Dharmasthala Manjunatha' : 'Tirupati Balaji';
+}
+
+function getAdminProtectedHeaders() {
+    return bookingControlHeaders();
+}
+
+function formatCurrency(amount) {
+    return `₹${Number(amount || 0).toLocaleString('en-IN')}`;
+}
+
+function getAdminTicketStatusMeta(status) {
+    const normalized = String(status || 'OPEN').toUpperCase();
+    if (normalized === 'CLOSED') return { label: 'Booking Closed', badge: 'bg-red-50 text-red-700', dot: 'bg-red-500' };
+    if (normalized === 'BLOCKED') return { label: 'Currently Unavailable', badge: 'bg-slate-100 text-slate-600', dot: 'bg-slate-400' };
+    if (normalized === 'SOLD_OUT') return { label: 'Sold Out', badge: 'bg-rose-50 text-rose-700', dot: 'bg-rose-500' };
+    return { label: 'Open', badge: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' };
+}
+
+function renderAdminTicketSummary(summary) {
+    document.getElementById('admin-ticket-stat-total').textContent = Number(summary.totalTickets || 0).toLocaleString();
+    document.getElementById('admin-ticket-stat-bookings').textContent = Number(summary.totalBookings || 0).toLocaleString();
+    document.getElementById('admin-ticket-stat-seats').textContent = Number(summary.availableSeats || 0).toLocaleString();
+    document.getElementById('admin-ticket-stat-soldout').textContent = Number(summary.soldOutEvents || 0).toLocaleString();
+    document.getElementById('admin-ticket-stat-open').textContent = Number(summary.activeEvents || 0).toLocaleString();
+    document.getElementById('admin-ticket-stat-closed').textContent = Number(summary.closedEvents || 0).toLocaleString();
+}
+
+function getFilteredAdminTickets() {
+    const query = (adminTicketManagementState.query || '').trim().toLowerCase();
+    const filter = adminTicketManagementState.filter || 'ALL';
+    return (adminTicketManagementState.tickets || []).filter((ticket) => {
+        const matchesQuery = !query || [ticket.event_name, ticket.ticket_type, ticket.description, ticket.event_time]
+            .filter(Boolean)
+            .some(value => String(value).toLowerCase().includes(query));
+        const matchesFilter = filter === 'ALL' || String(ticket.status || '').toUpperCase() === filter;
+        return matchesQuery && matchesFilter;
+    });
+}
+
+function renderAdminTicketTable() {
+    const listEl = document.getElementById('admin-ticket-list');
+    if (!listEl) return;
+
+    const tickets = getFilteredAdminTickets();
+    if (!tickets.length) {
+        listEl.innerHTML = '<tr><td colspan="7" class="px-6 py-10 text-center text-sm text-slate-400">No tickets match the current filters yet.</td></tr>';
+        return;
+    }
+
+    listEl.innerHTML = tickets.map((ticket) => {
+        const status = getAdminTicketStatusMeta(ticket.status);
+        const available = Number(ticket.available_seats || 0);
+        const booked = Number(ticket.booked_seats || 0);
+        const total = Number(ticket.total_seats || 0);
+        const actionDisabled = !getAdminProtectedHeaders();
+        return `
+            <tr class="hover:bg-white transition-colors align-top">
+                <td class="px-6 py-5">
+                    <div class="space-y-1">
+                        <p class="font-black text-indigo-900 text-sm">${ticket.event_name}</p>
+                        <p class="text-xs text-slate-500">${formatAdminDate(ticket.event_date)}${ticket.event_time ? ` · ${ticket.event_time}` : ''}</p>
+                        ${ticket.description ? `<p class="text-xs text-slate-400 max-w-xs leading-relaxed">${ticket.description}</p>` : ''}
+                    </div>
+                </td>
+                <td class="px-6 py-5 text-sm font-semibold text-slate-700">${ticket.ticket_type}</td>
+                <td class="px-6 py-5">
+                    <div class="space-y-2">
+                        <p class="text-sm font-black text-indigo-900">${available} / ${total}</p>
+                        <div class="flex items-center gap-2">
+                            <button ${actionDisabled ? 'disabled' : ''} onclick="adjustAdminTicketSeats('${ticket.id}', 'decrease', 1)" class="h-8 w-8 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors disabled:opacity-40">-</button>
+                            <button ${actionDisabled ? 'disabled' : ''} onclick="adjustAdminTicketSeats('${ticket.id}', 'increase', 1)" class="h-8 w-8 rounded-lg bg-primary/10 text-primary hover:bg-primary/15 transition-colors disabled:opacity-40">+</button>
+                        </div>
+                    </div>
+                </td>
+                <td class="px-6 py-5">
+                    <p class="text-sm font-black text-indigo-900">${booked}</p>
+                    <p class="text-xs text-slate-400">Limit ${ticket.booking_limit || 1}/booking</p>
+                </td>
+                <td class="px-6 py-5 text-sm font-black text-indigo-900">${formatCurrency(ticket.price || 0)}</td>
+                <td class="px-6 py-5">
+                    <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-bold ${status.badge}">
+                        <span class="h-2 w-2 rounded-full ${status.dot}"></span>${status.label}
+                    </span>
+                </td>
+                <td class="px-6 py-5">
+                    <div class="flex flex-wrap justify-end gap-2">
+                        <button ${actionDisabled ? 'disabled' : ''} onclick="changeAdminTicketStatus('${ticket.id}', 'OPEN')" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold hover:bg-emerald-100 transition-colors disabled:opacity-40">Open</button>
+                        <button ${actionDisabled ? 'disabled' : ''} onclick="changeAdminTicketStatus('${ticket.id}', 'CLOSED')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-700 text-[11px] font-bold hover:bg-red-100 transition-colors disabled:opacity-40">Close</button>
+                        <button ${actionDisabled ? 'disabled' : ''} onclick="changeAdminTicketStatus('${ticket.id}', 'BLOCKED')" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-bold hover:bg-slate-200 transition-colors disabled:opacity-40">Block</button>
+                        <button ${actionDisabled ? 'disabled' : ''} onclick="changeAdminTicketStatus('${ticket.id}', 'SOLD_OUT')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold hover:bg-rose-100 transition-colors disabled:opacity-40">Sold Out</button>
+                        <button ${actionDisabled ? 'disabled' : ''} onclick="openAdminTicketModal('edit', '${ticket.id}')" class="px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-[11px] font-bold hover:bg-primary/15 transition-colors disabled:opacity-40">Edit</button>
+                        <button ${actionDisabled ? 'disabled' : ''} onclick="openAdminTicketDeleteModal('${ticket.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-[11px] font-bold hover:bg-red-100 transition-colors disabled:opacity-40">Delete</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function renderAdminTicketManagement() {
+    renderAdminTicketSummary(adminTicketManagementState.summary || {});
+    renderAdminTicketTable();
+}
+
+function renderAdminTempleRegistrations() {
+    const items = Array.isArray(adminTempleRegistrationState.pending) ? adminTempleRegistrationState.pending : [];
+    const headers = getAdminProtectedHeaders();
+    const rows = !items.length
+        ? '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-xs">No pending temple registrations right now.</td></tr>'
+        : items.map((temple) => {
+        const status = String(temple.status || 'pending').toLowerCase();
+        const badgeClass = status === 'active'
+            ? 'bg-emerald-50 text-emerald-700'
+            : status === 'suspended'
+              ? 'bg-slate-100 text-slate-600'
+              : 'bg-amber-50 text-amber-700';
+        return `
+            <tr class="hover:bg-slate-50 transition-colors">
+                <td class="px-6 py-4">
+                    <p class="font-bold text-indigo-900 text-sm">${temple.temple_name || temple.slug}</p>
+                    <p class="text-xs text-slate-400 mt-1">${temple.admin_email || 'No admin email'}</p>
+                </td>
+                <td class="px-6 py-4 text-xs text-slate-600">${temple.deity_name || temple.religion || 'Temple registration'}</td>
+                <td class="px-6 py-4 text-xs text-slate-600">${[temple.city, temple.state].filter(Boolean).join(', ') || 'Location pending'}</td>
+                <td class="px-6 py-4 text-xs text-slate-500">${formatAdminDateTime(temple.created_at)}</td>
+                <td class="px-6 py-4"><span class="inline-flex rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider ${badgeClass}">${status}</span></td>
+                <td class="px-6 py-4">
+                    <div class="flex justify-end gap-2 flex-wrap">
+                        <button ${headers ? '' : 'disabled'} onclick="updateTempleRegistrationStatus('${temple.slug}', 'active')" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold hover:bg-emerald-100 transition-colors disabled:opacity-40">Approve</button>
+                        <button ${headers ? '' : 'disabled'} onclick="updateTempleRegistrationStatus('${temple.slug}', 'suspended')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-700 text-[11px] font-bold hover:bg-red-100 transition-colors disabled:opacity-40">Hold</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    const tables = ['dashboard-temple-approvals', 'temple-requests-pending-list'];
+    tables.forEach((id) => {
+        const listEl = document.getElementById(id);
+        if (listEl) listEl.innerHTML = rows;
+    });
+
+    const approvedEl = document.getElementById('approved-temple-portals');
+    if (approvedEl) {
+        const approved = Array.isArray(adminTempleRegistrationState.approved) ? adminTempleRegistrationState.approved : [];
+        approvedEl.innerHTML = approved.length
+            ? approved.map((temple) => `
+                <article class="bg-surface-container-low rounded-2xl p-5 shadow-sm shadow-indigo-900/5">
+                    <p class="text-[11px] uppercase tracking-[0.2em] font-black text-slate-500">Approved Temple</p>
+                    <h3 class="text-lg font-black text-indigo-900 mt-3">${temple.temple_name || temple.slug}</h3>
+                    <p class="text-sm text-slate-500 mt-2">${[temple.city, temple.state].filter(Boolean).join(', ') || 'Location pending'}${temple.religion ? ` • ${temple.religion}` : ''}</p>
+                    <p class="text-xs text-slate-400 mt-2">${temple.admin_email || 'No admin email'}</p>
+                    <div class="mt-5 flex flex-wrap gap-3">
+                        <a href="/temple/${temple.slug}" target="_blank" class="px-4 py-2.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-indigo-700 transition-colors">Open Microsite</a>
+                        <a href="/temple/${temple.slug}/admin/login" target="_blank" class="px-4 py-2.5 rounded-lg bg-white text-primary text-xs font-bold shadow-sm shadow-indigo-900/5 hover:bg-primary/5 transition-colors">Temple Admin Login</a>
+                    </div>
+                </article>
+            `).join('')
+            : '<div class="col-span-full bg-surface-container-low rounded-2xl p-6 text-sm text-slate-400 text-center">Approved temple admin portals will appear here after approval.</div>';
+    }
+}
+
+async function loadAdminTempleRegistrations(showToast) {
+    const headers = getAdminProtectedHeaders();
+    const pendingEls = ['dashboard-temple-approvals', 'temple-requests-pending-list'];
+    if (!headers) {
+        pendingEls.forEach((id) => {
+            const listEl = document.getElementById(id);
+            if (listEl) listEl.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400 text-xs">Log in again to review pending temple requests.</td></tr>';
+        });
+        return;
+    }
+    try {
+        const [pendingResponse, approvedResponse] = await Promise.all([
+            fetch('/api/admin/temple-registrations?status=pending', { headers }),
+            fetch('/api/admin/temple-registrations?status=active', { headers })
+        ]);
+        const pendingPayload = await pendingResponse.json();
+        const approvedPayload = await approvedResponse.json();
+        if (!pendingResponse.ok) throw new Error(pendingPayload.error || 'Unable to load temple registrations');
+        if (!approvedResponse.ok) throw new Error(approvedPayload.error || 'Unable to load approved temples');
+        adminTempleRegistrationState.pending = Array.isArray(pendingPayload.temples) ? pendingPayload.temples : [];
+        adminTempleRegistrationState.approved = Array.isArray(approvedPayload.temples) ? approvedPayload.temples : [];
+        renderAdminTempleRegistrations();
+        if (showToast) showAdminInfoToast('Temple approval queue refreshed.');
+    } catch (error) {
+        pendingEls.forEach((id) => {
+            const listEl = document.getElementById(id);
+            if (listEl) listEl.innerHTML = `<tr><td colspan="6" class="px-6 py-8 text-center text-red-400 text-xs">${error.message || 'Unable to load temple registrations.'}</td></tr>`;
+        });
+    }
+}
+
+async function updateTempleRegistrationStatus(slug, status) {
+    const headers = getAdminProtectedHeaders();
+    if (!headers) {
+        alert('Please log in again before approving temples.');
+        return;
+    }
+    try {
+        const response = await fetch(`/api/admin/temple-registrations/${encodeURIComponent(slug)}/status`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ status })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Unable to update temple status');
+        await loadAdminTempleRegistrations(false);
+        showAdminInfoToast(status === 'active' ? 'Temple approved and microsite unlocked.' : 'Temple moved out of the approval queue.');
+    } catch (error) {
+        alert(error.message || 'Unable to update temple status.');
+    }
+}
+
+async function loadAdminTickets(showToast) {
+    const headers = getAdminProtectedHeaders();
+    if (!headers) {
+        renderAdminTicketSummary(adminTicketManagementState.summary || {});
+        renderAdminTicketTable();
+        return;
+    }
+
+    const adminContext = localStorage.getItem('adminContext') || 'tirupati';
+    try {
+        const response = await fetch(`/api/admin/tickets?temple_key=${encodeURIComponent(adminContext)}`, { headers });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Unable to load ticket inventory');
+        adminTicketManagementState.tickets = Array.isArray(payload.tickets) ? payload.tickets : [];
+        adminTicketManagementState.summary = payload.summary || adminTicketManagementState.summary;
+        renderAdminTicketManagement();
+        if (showToast) showAdminInfoToast('Ticket inventory refreshed.');
+    } catch (error) {
+        const listEl = document.getElementById('admin-ticket-list');
+        if (listEl) {
+            listEl.innerHTML = `<tr><td colspan="7" class="px-6 py-10 text-center text-sm text-red-400">${error.message || 'Unable to load ticket inventory.'}</td></tr>`;
+        }
+    }
+}
+
+function bindAdminTicketStream() {
+    if (adminTicketStream || typeof EventSource === 'undefined') return;
+    adminTicketStream = new EventSource('/api/tickets/stream');
+    adminTicketStream.addEventListener('ticket-update', (event) => {
+        try {
+            const payload = JSON.parse(event.data || '{}');
+            const ticket = payload.ticket;
+            const adminContext = localStorage.getItem('adminContext') || 'tirupati';
+            if (payload.type === 'ready') return;
+            if (ticket?.temple_key && ticket.temple_key !== adminContext) return;
+            loadAdminTickets(false);
+        } catch (error) {}
+    });
+}
+
+function openAdminTicketModal(mode, ticketId) {
+    const modal = document.getElementById('admin-ticket-modal');
+    const title = document.getElementById('admin-ticket-modal-title');
+    const submit = document.getElementById('admin-ticket-form-submit');
+    const ticket = (adminTicketManagementState.tickets || []).find(item => item.id === ticketId);
+    adminTicketManagementState.editingId = mode === 'edit' ? ticketId : null;
+
+    document.getElementById('admin-ticket-edit-id').value = ticketId || '';
+    document.getElementById('admin-ticket-event-name').value = ticket?.event_name || '';
+    document.getElementById('admin-ticket-type-field').value = ticket?.ticket_type || '';
+    document.getElementById('admin-ticket-price-field').value = ticket?.price ?? 0;
+    document.getElementById('admin-ticket-seats-field').value = ticket?.total_seats ?? 0;
+    document.getElementById('admin-ticket-limit-field').value = ticket?.booking_limit ?? 1;
+    document.getElementById('admin-ticket-status-field').value = ticket?.status || 'OPEN';
+    document.getElementById('admin-ticket-date-field').value = ticket?.event_date || '';
+    document.getElementById('admin-ticket-time-field').value = ticket?.event_time || '';
+    document.getElementById('admin-ticket-description-field').value = ticket?.description || '';
+
+    title.textContent = mode === 'edit' ? 'Edit Ticket' : 'Create Ticket';
+    submit.textContent = mode === 'edit' ? 'Save Changes' : 'Create Ticket';
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    setTimeout(() => {
+        modal.classList.remove('opacity-0');
+        modal.querySelector('.transform')?.classList.remove('scale-95');
+    }, 10);
+}
+
+function closeAdminTicketModal() {
+    const modal = document.getElementById('admin-ticket-modal');
+    modal.classList.add('opacity-0');
+    modal.querySelector('.transform')?.classList.add('scale-95');
+    setTimeout(() => {
+        modal.classList.remove('flex');
+        modal.classList.add('hidden');
+    }, 250);
+}
+
+async function submitAdminTicketForm() {
+    const headers = getAdminProtectedHeaders();
+    if (!headers) {
+        alert('Please log in again before managing tickets.');
+        return;
+    }
+
+    const ticketId = document.getElementById('admin-ticket-edit-id').value;
+    const adminContext = localStorage.getItem('adminContext') || 'tirupati';
+    const body = {
+        temple_key: adminContext,
+        event_name: document.getElementById('admin-ticket-event-name').value.trim(),
+        ticket_type: document.getElementById('admin-ticket-type-field').value.trim(),
+        price: Number(document.getElementById('admin-ticket-price-field').value || 0),
+        total_seats: Number(document.getElementById('admin-ticket-seats-field').value || 0),
+        booking_limit: Number(document.getElementById('admin-ticket-limit-field').value || 1),
+        status: document.getElementById('admin-ticket-status-field').value,
+        event_date: document.getElementById('admin-ticket-date-field').value || null,
+        event_time: document.getElementById('admin-ticket-time-field').value.trim() || null,
+        description: document.getElementById('admin-ticket-description-field').value.trim() || null
+    };
+
+    const endpoint = ticketId ? `/api/admin/tickets/${encodeURIComponent(ticketId)}` : '/api/admin/tickets';
+    const method = ticketId ? 'PUT' : 'POST';
+
+    try {
+        const response = await fetch(endpoint, {
+            method,
+            headers,
+            body: JSON.stringify(body)
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Unable to save ticket');
+        closeAdminTicketModal();
+        await loadAdminTickets(false);
+        showAdminInfoToast(ticketId ? 'Ticket updated successfully.' : 'Ticket created successfully.');
+    } catch (error) {
+        alert(error.message || 'Unable to save ticket.');
+    }
+}
+
+async function changeAdminTicketStatus(ticketId, status) {
+    const headers = getAdminProtectedHeaders();
+    if (!headers) {
+        alert('Please log in again before managing tickets.');
+        return;
+    }
+    try {
+        const response = await fetch(`/api/admin/tickets/${encodeURIComponent(ticketId)}/status`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ status })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Unable to update ticket status');
+        await loadAdminTickets(false);
+        showAdminInfoToast(`Ticket marked as ${status.replace('_', ' ').toLowerCase()}.`);
+    } catch (error) {
+        alert(error.message || 'Unable to update ticket status.');
+    }
+}
+
+async function adjustAdminTicketSeats(ticketId, mode, delta) {
+    const headers = getAdminProtectedHeaders();
+    if (!headers) {
+        alert('Please log in again before managing tickets.');
+        return;
+    }
+    try {
+        const response = await fetch(`/api/admin/tickets/${encodeURIComponent(ticketId)}/seats`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ mode, delta })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Unable to update ticket seats');
+        await loadAdminTickets(false);
+    } catch (error) {
+        alert(error.message || 'Unable to update seat inventory.');
+    }
+}
+
+function openAdminTicketDeleteModal(ticketId) {
+    const modal = document.getElementById('admin-ticket-delete-modal');
+    const ticket = (adminTicketManagementState.tickets || []).find(item => item.id === ticketId);
+    adminTicketManagementState.deletingId = ticketId;
+    document.getElementById('admin-ticket-delete-copy').textContent = ticket
+        ? `Are you sure you want to delete "${ticket.event_name}" (${ticket.ticket_type})?`
+        : 'Are you sure you want to delete this ticket?';
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    setTimeout(() => {
+        modal.classList.remove('opacity-0');
+        modal.querySelector('.transform')?.classList.remove('scale-95');
+    }, 10);
+}
+
+function closeAdminTicketDeleteModal() {
+    const modal = document.getElementById('admin-ticket-delete-modal');
+    modal.classList.add('opacity-0');
+    modal.querySelector('.transform')?.classList.add('scale-95');
+    setTimeout(() => {
+        modal.classList.remove('flex');
+        modal.classList.add('hidden');
+    }, 250);
+}
+
+async function deleteAdminTicketConfirmed() {
+    const headers = getAdminProtectedHeaders();
+    if (!headers || !adminTicketManagementState.deletingId) {
+        closeAdminTicketDeleteModal();
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/admin/tickets/${encodeURIComponent(adminTicketManagementState.deletingId)}`, {
+            method: 'DELETE',
+            headers
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Unable to delete ticket');
+        closeAdminTicketDeleteModal();
+        await loadAdminTickets(false);
+        showAdminInfoToast('Ticket deleted successfully.');
+    } catch (error) {
+        alert(error.message || 'Unable to delete ticket.');
+    }
+}
+
+function getAdminBookingsFallback() {
+    const adminContext = localStorage.getItem('adminContext') || 'tirupati';
+    const allBookings = JSON.parse(localStorage.getItem('dd_bookings') || '[]');
+    return allBookings
+        .filter(b => b.templeKey === adminContext)
+        .map(b => ({
+            id: b.id,
+            ticket_id: b.ticketId || b.id,
+            temple_key: b.templeKey,
+            temple_name: b.templeName || getAdminTempleName(adminContext),
+            visit_date: b.date,
+            slot: b.time,
+            qty: b.pilgrims || 1,
+            phone: b.phone || null,
+            source: b.source || 'Online',
+            status: b.status || 'Confirmed',
+            created_at: b.created_at || new Date().toISOString()
+        }));
+}
+
+function renderAdminBookingSummaryRows(records) {
+    const summaryEl = document.getElementById('dashboard-bookings-summary');
+    if (!summaryEl) return;
+    summaryEl.innerHTML = records.slice(0, 5).map(b => `
+        <tr class="hover:bg-slate-50 transition-colors">
+            <td class="px-6 py-3 font-bold text-indigo-900 text-xs">#${b.ticket_id || b.id || 'N/A'}</td>
+            <td class="px-6 py-3 text-slate-600 text-xs">${b.slot || 'Slot pending'}</td>
+            <td class="px-6 py-3 text-center text-slate-600 text-xs font-bold">${b.qty || 1}</td>
+            <td class="px-6 py-3 text-right">
+                <span class="text-[9px] font-bold ${String(b.status || '').toLowerCase() === 'confirmed' ? 'text-emerald-600 bg-emerald-50' : 'text-orange-600 bg-orange-50'} px-2 py-0.5 rounded-full border ${String(b.status || '').toLowerCase() === 'confirmed' ? 'border-emerald-100' : 'border-orange-100'}">${b.status || 'Pending'}</span>
+            </td>
+        </tr>
+    `).join('') || '<tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 text-xs">No recent bookings.</td></tr>';
+}
+
+async function loadAdminBookingsData(silent) {
+    const adminContext = localStorage.getItem('adminContext') || 'tirupati';
+    try {
+        const [bookingsRes, summaryRes] = await Promise.all([
+            fetch(`/api/bookings?temple_key=${encodeURIComponent(adminContext)}&limit=100`),
+            fetch(`/api/admin/summary?temple_key=${encodeURIComponent(adminContext)}`)
+        ]);
+
+        if (!bookingsRes.ok || !summaryRes.ok) {
+            throw new Error('Unable to load backend booking data');
+        }
+
+        const bookingsPayload = await bookingsRes.json();
+        const summaryPayload = await summaryRes.json();
+        adminBookingsCache = Array.isArray(bookingsPayload.bookings) ? bookingsPayload.bookings : [];
+        adminBookingsSummary = {
+            ...adminBookingsSummary,
+            ...summaryPayload
+        };
+    } catch (error) {
+        adminBookingsCache = getAdminBookingsFallback();
+        adminBookingsSummary = {
+            totalBookings: adminBookingsCache.length,
+            confirmed: adminBookingsCache.filter(b => String(b.status || '').toLowerCase() === 'confirmed').length,
+            pending: adminBookingsCache.filter(b => String(b.status || '').toLowerCase() !== 'confirmed').length,
+            online: adminBookingsCache.filter(b => String(b.source || '').toLowerCase() === 'online').length,
+            offline: adminBookingsCache.filter(b => String(b.source || '').toLowerCase() === 'offline').length
+        };
+        if (!silent) {
+            console.warn('Falling back to local booking cache because backend booking data is unavailable.');
+        }
+    }
+
+    const totalBkEl = document.getElementById('total-bookings-count');
+    if (totalBkEl) totalBkEl.textContent = Number(adminBookingsSummary.totalBookings || adminBookingsCache.length || 0).toLocaleString();
+    renderAdminBookingSummaryRows(adminBookingsCache);
+    renderAdminBookings();
+}
+
+function bindAdminBookingsStream() {
+    if (adminBookingsStream || typeof EventSource === 'undefined') return;
+    adminBookingsStream = new EventSource('/api/admin/bookings/stream');
+    adminBookingsStream.addEventListener('booking-update', (event) => {
+        try {
+            const payload = JSON.parse(event.data || '{}');
+            const adminContext = localStorage.getItem('adminContext') || 'tirupati';
+            const booking = payload.booking || {};
+            if (payload.type === 'ready') return;
+            if (booking.temple_key && booking.temple_key !== adminContext) return;
+            loadAdminBookingsData(true);
+            if (payload.type === 'created') {
+                showAdminInfoToast(`New booking received for ${booking.temple_name || getAdminTempleName(adminContext)}.`);
+            }
+        } catch (error) {}
+    });
+    adminBookingsStream.onerror = () => {};
+}
+
+function updateDashboardBookingControlSummary(state) {
+    const badge = document.getElementById('dashboard-booking-control-badge');
+    const copy = document.getElementById('dashboard-booking-control-copy');
+    if (!badge || !copy) return;
+
+    const paused = Boolean(state?.paused);
+    badge.className = paused
+        ? 'inline-flex items-center gap-2 rounded-full bg-red-50 px-3 py-1 text-[11px] font-bold text-red-700'
+        : 'inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700';
+    badge.innerHTML = paused
+        ? '<span class="h-2 w-2 rounded-full bg-red-500"></span>Paused'
+        : '<span class="h-2 w-2 rounded-full bg-emerald-500"></span>Active';
+
+    copy.textContent = paused
+        ? `New bookings are temporarily paused${state.reason ? ': ' + state.reason : ' across the platform.'}`
+        : 'Bookings are currently active across the main site and all temple microsites.';
+}
+
+function renderAdminBookingAudit(audit) {
+    const listEl = document.getElementById('ticket-control-audit-list');
+    if (!listEl) return;
+
+    if (!Array.isArray(audit) || audit.length === 0) {
+        listEl.innerHTML = '<tr><td colspan="4" class="px-5 py-8 text-center text-sm text-slate-400">No ticket-control actions recorded yet.</td></tr>';
+        return;
+    }
+
+    listEl.innerHTML = audit.map(entry => `
+        <tr class="hover:bg-white transition-colors">
+            <td class="px-5 py-4 text-xs font-semibold text-slate-600">${formatAdminDateTime(entry.created_at || entry.updated_at)}</td>
+            <td class="px-5 py-4 text-xs text-slate-600">${entry.admin_id || entry.adminId || 'system'}</td>
+            <td class="px-5 py-4">
+                <span class="${(entry.action || '').toLowerCase() === 'paused' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'} inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider">
+                    ${entry.action || 'updated'}
+                </span>
+            </td>
+            <td class="px-5 py-4 text-xs text-slate-500">${entry.reason || '<span class="text-slate-300">No reason</span>'}</td>
+        </tr>
+    `).join('');
+}
+
+function renderAdminBookingControl() {
+    const state = adminBookingControlState || {};
+    const paused = Boolean(state.paused);
+    const hasSession = Boolean(getBookingControlSession()?.secret);
+    const statusPill = document.getElementById('ticket-control-status-pill');
+    const heroTitle = document.getElementById('ticket-control-hero-title');
+    const heroCopy = document.getElementById('ticket-control-hero-copy');
+    const toggleBtn = document.getElementById('ticket-control-toggle-btn');
+    const loginHint = document.getElementById('ticket-control-login-hint');
+    const statState = document.getElementById('ticket-control-stat-state');
+    const statUpdated = document.getElementById('ticket-control-stat-updated');
+    const statResume = document.getElementById('ticket-control-stat-resume');
+    const reasonInput = document.getElementById('ticket-control-reason');
+    const resumeInput = document.getElementById('ticket-control-resume-at');
+    const dashboardButton = document.querySelector('[onclick*="ticket-control"]');
+
+    if (statusPill) {
+        statusPill.className = paused
+            ? 'inline-flex items-center gap-2 rounded-full bg-red-50 px-4 py-2 text-xs font-bold text-red-700'
+            : 'inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-700';
+        statusPill.innerHTML = paused
+            ? '<span class="h-2.5 w-2.5 rounded-full bg-red-500"></span>Bookings Paused'
+            : '<span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>Bookings Active';
+    }
+
+    if (heroTitle) heroTitle.textContent = paused ? 'Ticket Booking is Paused' : 'Ticket Booking is Active';
+    if (heroCopy) {
+        heroCopy.textContent = paused
+            ? (state.reason || 'New bookings are paused across the main site and all temple microsites.')
+            : 'Pilgrims can continue booking on the main platform and all temple microsites.';
+    }
+
+    if (toggleBtn) {
+        toggleBtn.textContent = paused ? 'Resume Ticket Booking' : 'Pause Ticket Booking';
+        toggleBtn.className = paused
+            ? 'px-5 py-3 rounded-lg bg-emerald-600 text-white text-sm font-bold shadow-sm shadow-emerald-900/10 hover:bg-emerald-700 transition-colors'
+            : 'px-5 py-3 rounded-lg bg-red-600 text-white text-sm font-bold shadow-sm shadow-red-900/10 hover:bg-red-700 transition-colors';
+        toggleBtn.disabled = !hasSession;
+        toggleBtn.classList.toggle('opacity-50', !hasSession);
+        toggleBtn.classList.toggle('cursor-not-allowed', !hasSession);
+    }
+
+    if (loginHint) loginHint.classList.toggle('hidden', hasSession);
+    if (statState) statState.textContent = paused ? 'Paused' : 'Active';
+    if (statUpdated) statUpdated.textContent = formatAdminDateTime(paused ? state.pausedAt : state.resumeAt || state.pausedAt);
+    if (statResume) statResume.textContent = state.resumeAt ? formatAdminDateTime(state.resumeAt) : 'Manual';
+    if (reasonInput && document.activeElement !== reasonInput) reasonInput.value = state.reason || '';
+    if (resumeInput && document.activeElement !== resumeInput) resumeInput.value = state.resumeAt ? new Date(state.resumeAt).toISOString().slice(0, 16) : '';
+    if (dashboardButton) dashboardButton.setAttribute('aria-label', 'Open ticket control section');
+
+    updateDashboardBookingControlSummary(state);
+    renderAdminBookingAudit(state.audit || []);
+}
+
+async function loadAdminBookingControl(showToast) {
+    try {
+        const response = await fetch('/api/admin/booking-control?includeAudit=true');
+        if (!response.ok) throw new Error('Unable to load booking control state');
+        const payload = await response.json();
+        adminBookingControlState = {
+            ...adminBookingControlState,
+            ...payload,
+            audit: Array.isArray(payload.audit) ? payload.audit : adminBookingControlState.audit
+        };
+        renderAdminBookingControl();
+        if (showToast) showAdminInfoToast('Ticket control status refreshed.');
+    } catch (error) {
+        const listEl = document.getElementById('ticket-control-audit-list');
+        if (listEl) {
+            listEl.innerHTML = '<tr><td colspan="4" class="px-5 py-8 text-center text-sm text-red-400">Unable to load booking control data right now.</td></tr>';
+        }
+    }
+}
+
+function openTicketControlConfirm(paused) {
+    const modal = document.getElementById('ticket-control-confirm-modal');
+    const copy = document.getElementById('ticket-control-confirm-copy');
+    const reason = document.getElementById('ticket-control-confirm-reason');
+    const resume = document.getElementById('ticket-control-confirm-resume');
+    const submit = document.getElementById('ticket-control-confirm-submit');
+    const reasonValue = document.getElementById('ticket-control-reason')?.value.trim() || '';
+    const resumeValue = document.getElementById('ticket-control-resume-at')?.value || '';
+
+    adminBookingControlPendingPausedState = paused;
+    if (copy) {
+        copy.textContent = paused
+            ? 'This will immediately stop new ticket bookings across the entire platform.'
+            : 'This will allow new ticket bookings across the main site and temple microsites again.';
+    }
+    if (reason) reason.textContent = reasonValue || 'No reason provided.';
+    if (resume) resume.textContent = resumeValue ? formatAdminDateTime(resumeValue) : 'Manual resume';
+    if (submit) {
+        submit.textContent = paused ? 'Confirm Pause' : 'Confirm Resume';
+        submit.className = paused
+            ? 'px-5 py-2.5 rounded-lg bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition-colors'
+            : 'px-5 py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-colors';
+    }
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    setTimeout(() => {
+        modal.classList.remove('opacity-0');
+        modal.querySelector('.transform')?.classList.remove('scale-95');
+    }, 10);
+}
+
+function closeTicketControlConfirm() {
+    const modal = document.getElementById('ticket-control-confirm-modal');
+    modal.classList.add('opacity-0');
+    modal.querySelector('.transform')?.classList.add('scale-95');
+    setTimeout(() => {
+        modal.classList.remove('flex');
+        modal.classList.add('hidden');
+    }, 250);
+}
+
+function handleTicketControlToggle() {
+    const hasSession = Boolean(getBookingControlSession()?.secret);
+    if (!hasSession) {
+        alert('Please log in through the admin portal again to update ticket control.');
+        return;
+    }
+
+    openTicketControlConfirm(!adminBookingControlState.paused);
+}
+
+async function submitAdminBookingControlChange() {
+    const headers = bookingControlHeaders();
+    if (!headers) {
+        closeTicketControlConfirm();
+        alert('Admin access expired. Please log in again.');
+        return;
+    }
+
+    const toggleBtn = document.getElementById('ticket-control-toggle-btn');
+    const confirmBtn = document.getElementById('ticket-control-confirm-submit');
+    const reason = document.getElementById('ticket-control-reason')?.value.trim() || '';
+    const resumeInput = document.getElementById('ticket-control-resume-at')?.value || '';
+    const resumeAt = resumeInput ? new Date(resumeInput).toISOString() : null;
+
+    if (toggleBtn) toggleBtn.disabled = true;
+    if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = adminBookingControlPendingPausedState ? 'Pausing...' : 'Resuming...';
+    }
+
+    try {
+        const response = await fetch('/api/admin/booking-control', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+                paused: adminBookingControlPendingPausedState,
+                reason,
+                resumeAt
+            })
+        });
+
+        if (!response.ok) {
+            const payload = await response.json().catch(() => ({}));
+            throw new Error(payload.error || 'Unable to update booking control');
+        }
+
+        const payload = await response.json();
+        adminBookingControlState = {
+            ...adminBookingControlState,
+            ...payload,
+            audit: Array.isArray(payload.audit) ? payload.audit : adminBookingControlState.audit
+        };
+        renderAdminBookingControl();
+        closeTicketControlConfirm();
+        showAdminInfoToast(adminBookingControlPendingPausedState ? 'New bookings are now paused.' : 'Ticket booking is active again.');
+    } catch (error) {
+        alert(error.message || 'Unable to update ticket control.');
+    } finally {
+        if (toggleBtn) toggleBtn.disabled = false;
+        if (confirmBtn) confirmBtn.disabled = false;
+        renderAdminBookingControl();
+    }
+}
+
+function bindAdminBookingControlStream() {
+    if (adminBookingControlStream || typeof EventSource === 'undefined') return;
+    adminBookingControlStream = new EventSource('/api/admin/booking-control/stream');
+    adminBookingControlStream.addEventListener('booking-control', (event) => {
+        try {
+            const payload = JSON.parse(event.data || '{}');
+            if (!payload?.state) return;
+            adminBookingControlState = {
+                ...adminBookingControlState,
+                ...payload.state
+            };
+            renderAdminBookingControl();
+            loadAdminBookingControl(false);
+        } catch (error) {}
+    });
+    adminBookingControlStream.onerror = () => {};
+}
 
 function showAdminSection(id, link) {
     // Hide all sections
@@ -687,8 +1904,8 @@ function showAdminSection(id, link) {
     const target = document.getElementById('admin-section-' + id);
     if (target) {
         target.classList.remove('hidden');
-        // Restore correct display type
-        target.style.display = id === 'dashboard' ? 'grid' : (id === 'bookings' ? 'block' : 'grid');
+        const displayMode = target.dataset.display || (id === 'dashboard' ? 'grid' : (id === 'bookings' ? 'block' : 'grid'));
+        target.style.display = displayMode;
     }
 
     // Update sidebar active state
@@ -700,8 +1917,12 @@ function showAdminSection(id, link) {
     link.classList.remove('text-slate-600');
     
     // Load data when relevant section opens
-    if (id === 'bookings') renderAdminBookings();
+    if (id === 'bookings') loadAdminBookingsData(true);
     if (id === 'crowd-parking') updateAdminParking();
+    if (id === 'ticket-control') {
+        loadAdminBookingControl(false);
+        loadAdminTickets(false);
+    }
 }
 
 function setAdminIntensity(level, btn) {
@@ -741,32 +1962,31 @@ function submitAdminLiveStatus() {
 function renderAdminBookings() {
     const listEl = document.getElementById('admin-bookings-list');
     if (!listEl) return;
-    
-    const adminContext = localStorage.getItem('adminContext') || 'tirupati';
-    // User page saves to 'dd_bookings'
-    const allBookings = JSON.parse(localStorage.getItem('dd_bookings') || '[]');
-    
-    const myBookings = allBookings.filter(b => {
-        if (!b.templeKey) return false;
-        return b.templeKey === adminContext;
-    });
 
-    if (myBookings.length === 0) {
+    const records = Array.isArray(adminBookingsCache) && adminBookingsCache.length
+        ? adminBookingsCache
+        : getAdminBookingsFallback();
+
+    if (records.length === 0) {
         listEl.innerHTML = '<tr><td colspan="6" class="px-8 py-10 text-center text-slate-400 font-medium">No active bookings found for this temple.</td></tr>';
         return;
     }
 
-    listEl.innerHTML = myBookings.map(b => `
+    listEl.innerHTML = records.map(b => `
         <tr class="hover:bg-slate-50 transition-colors">
-            <td class="px-8 py-4 font-bold text-indigo-900">#${b.ticketId || b.id || 'N/A'}</td>
-            <td class="px-8 py-4 text-slate-600 font-medium">${b.templeName}</td>
-            <td class="px-8 py-4 text-slate-600">${b.date} · ${b.time}</td>
-            <td class="px-8 py-4 text-center text-slate-600 font-bold">${b.pilgrims || 1}</td>
+            <td class="px-8 py-4 font-bold text-indigo-900">#${b.ticket_id || b.ticketId || b.id || 'N/A'}</td>
+            <td class="px-8 py-4 text-slate-600 font-medium">${b.temple_name || b.templeName || 'Temple Booking'}</td>
+            <td class="px-8 py-4 text-slate-600">${formatAdminDate(b.visit_date || b.date || b.created_at)} · ${b.slot || b.time || 'Slot pending'}</td>
+            <td class="px-8 py-4 text-center text-slate-600 font-bold">${b.qty || b.pilgrims || 1}</td>
             <td class="px-8 py-4">
-                <span class="text-[10px] font-black px-2 py-1 bg-indigo-50 text-indigo-600 rounded uppercase tracking-widest">Online</span>
+                <span class="text-[10px] font-black px-2 py-1 bg-indigo-50 text-indigo-600 rounded uppercase tracking-widest">${b.source || 'Online'}</span>
             </td>
             <td class="px-8 py-4 text-right">
-                <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-100">Confirmed</span>
+                <div class="flex items-center justify-end gap-2 flex-wrap">
+                    <span class="text-xs font-bold ${String(b.status || '').toLowerCase() === 'confirmed' ? 'text-emerald-600 bg-emerald-50 border-emerald-100' : 'text-orange-600 bg-orange-50 border-orange-100'} px-3 py-1 rounded-full border">${b.status || 'Pending'}</span>
+                    ${String(b.status || '').toLowerCase() === 'confirmed' ? '' : `<button onclick="confirmBooking('${b.id}')" class="px-3 py-1 rounded-lg bg-primary/10 text-primary text-[11px] font-bold hover:bg-primary/15 transition-colors">Confirm</button>`}
+                    <button onclick="deleteBooking('${b.id}')" class="px-3 py-1 rounded-lg bg-red-50 text-red-600 text-[11px] font-bold hover:bg-red-100 transition-colors">Delete</button>
+                </div>
             </td>
         </tr>
     `).join('');
@@ -999,6 +2219,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 1. Context parsing logic
     const adminContext = localStorage.getItem('adminContext');
+    if (!adminContext) {
+        window.location.href = '../updated_dashboard_with_expanded_temples_and_feedback/admin_login.html';
+        return;
+    }
     
     // Auto-bootstrap profile
     const defaultAdminProfiles = {
@@ -1033,42 +2257,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (parkSelect) { parkSelect.value = 'tirupati'; parkSelect.disabled = true; }
     }
     
-    // Load live total bookings count
-    const countEl = document.getElementById('total-bookings-count');
-    const realCount = localStorage.getItem('totalBookings') || "1248";
-    // Format with commas
-    countEl.innerText = parseInt(realCount).toLocaleString();
-    
-    // Sync Total Bookings count
-    const totalBkEl = document.getElementById('total-bookings-count');
     function syncAdminKPIs() {
-        const allBookings = JSON.parse(localStorage.getItem('dd_bookings')) || [];
-        const myBookings = allBookings.filter(b => b.templeKey === adminContext);
-        const baseline = parseInt(localStorage.getItem('totalBookings') || '1248');
-        if (totalBkEl) totalBkEl.textContent = (myBookings.length + baseline).toLocaleString();
-        
+        const bookingRecords = Array.isArray(adminBookingsCache) && adminBookingsCache.length ? adminBookingsCache : getAdminBookingsFallback();
+        renderAdminBookingSummaryRows(bookingRecords);
         renderAdminBookings();
         renderAdminNotifications();
         updateAdminParkingKPI();
         updateAdminParking();
         renderAdminEmergencies();
         renderAdminFeedback();
-        
-        // Update Dashboard Summary Table
-        const summaryEl = document.getElementById('dashboard-bookings-summary');
-        if (summaryEl) {
-            summaryEl.innerHTML = myBookings.slice(0, 5).map(b => `
-                <tr class="hover:bg-slate-50 transition-colors">
-                    <td class="px-6 py-3 font-bold text-indigo-900 text-xs">#${b.id}</td>
-                    <td class="px-6 py-3 text-slate-600 text-xs">${b.time}</td>
-                    <td class="px-6 py-3 text-center text-slate-600 text-xs font-bold">${b.pilgrims}</td>
-                    <td class="px-6 py-3 text-right">
-                        <span class="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">Confirmed</span>
-                    </td>
-                </tr>
-            `).join('') || '<tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 text-xs">No recent bookings.</td></tr>';
-        }
-        
+
         // Auto-Toast for NEW SOS alerts
         const notes = JSON.parse(localStorage.getItem('globalNotifications')) || [];
         const latestSOS = notes.find(n => n.type === 'alert' && n.targetContext === adminContext);
@@ -1079,8 +2277,27 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     
     syncAdminKPIs();
+    loadAdminBookingsData(true);
+    loadAdminBookingControl(false);
+    loadAdminTickets(false);
+    loadAdminTempleRegistrations(false);
+    bindAdminBookingControlStream();
+    bindAdminBookingsStream();
+    bindAdminTicketStream();
     // Live polling for a "linked" experience
     setInterval(syncAdminKPIs, 5000);
+    setInterval(() => loadAdminBookingsData(true), 8000);
+    setInterval(() => loadAdminTickets(false), 12000);
+    setInterval(() => loadAdminTempleRegistrations(false), 15000);
+
+    document.getElementById('admin-ticket-search')?.addEventListener('input', (event) => {
+        adminTicketManagementState.query = event.target.value || '';
+        renderAdminTicketTable();
+    });
+    document.getElementById('admin-ticket-filter')?.addEventListener('change', (event) => {
+        adminTicketManagementState.filter = event.target.value || 'ALL';
+        renderAdminTicketTable();
+    });
 
     // Load Temple Map based on context
     const mapInfos = {
@@ -1162,20 +2379,61 @@ function showAdminToast(msg) {
     }, 7000);
 }
 
+function showAdminInfoToast(msg) {
+    const toast = document.createElement('div');
+    toast.className = 'fixed bottom-6 right-6 lg:right-10 bg-indigo-900 text-white px-5 py-4 rounded-xl shadow-2xl shadow-indigo-900/15 font-bold flex items-center gap-3 z-[1000] transition-all duration-500 ease-out translate-y-[120%] opacity-0';
+    toast.innerHTML = `<span class="material-symbols-outlined text-[22px]">info</span><p class="text-sm leading-tight">${msg}</p>`;
+    document.body.appendChild(toast);
 
-// Keep confirm/delete for dd_bookings
-function confirmBooking(id) {
-    let bookings = JSON.parse(localStorage.getItem('dd_bookings') || '[]');
-    const idx = bookings.findIndex(b => b.id === id);
-    if (idx > -1) { bookings[idx].status = 'Confirmed'; localStorage.setItem('dd_bookings', JSON.stringify(bookings)); renderAdminBookings(); }
+    setTimeout(() => {
+        toast.classList.remove('translate-y-[120%]', 'opacity-0');
+        toast.classList.add('translate-y-0', 'opacity-100');
+    }, 50);
+
+    setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-[120%]', 'opacity-0');
+        setTimeout(() => toast.remove(), 500);
+    }, 3000);
 }
 
-function deleteBooking(id) {
+
+async function confirmBooking(id) {
+    try {
+        const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'Confirmed' })
+        });
+        if (!response.ok) throw new Error('Unable to confirm booking');
+        await loadAdminBookingsData(true);
+        showAdminInfoToast('Booking marked as confirmed.');
+    } catch (error) {
+        let bookings = JSON.parse(localStorage.getItem('dd_bookings') || '[]');
+        const idx = bookings.findIndex(b => b.id === id);
+        if (idx > -1) {
+            bookings[idx].status = 'Confirmed';
+            localStorage.setItem('dd_bookings', JSON.stringify(bookings));
+            adminBookingsCache = getAdminBookingsFallback();
+            renderAdminBookings();
+        }
+    }
+}
+
+async function deleteBooking(id) {
     if (!confirm('Delete this booking?')) return;
-    let bookings = JSON.parse(localStorage.getItem('dd_bookings') || '[]');
-    bookings = bookings.filter(b => b.id !== id);
-    localStorage.setItem('dd_bookings', JSON.stringify(bookings));
-    renderAdminBookings();
+    try {
+        const response = await fetch(`/api/bookings/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        if (!response.ok) throw new Error('Unable to delete booking');
+        await loadAdminBookingsData(true);
+        showAdminInfoToast('Booking deleted.');
+    } catch (error) {
+        let bookings = JSON.parse(localStorage.getItem('dd_bookings') || '[]');
+        bookings = bookings.filter(b => b.id !== id);
+        localStorage.setItem('dd_bookings', JSON.stringify(bookings));
+        adminBookingsCache = getAdminBookingsFallback();
+        renderAdminBookings();
+    }
 }
 
 
@@ -1222,6 +2480,10 @@ function toggleAdminSettings() {
 
 function logoutAdmin() {
     localStorage.removeItem('adminContext');
+    sessionStorage.removeItem(bookingControlSessionKey);
+    try { adminBookingControlStream?.close(); } catch (error) {}
+    try { adminBookingsStream?.close(); } catch (error) {}
+    try { adminTicketStream?.close(); } catch (error) {}
     window.location.href = '../updated_dashboard_with_expanded_temples_and_feedback/admin_login.html';
 }
 

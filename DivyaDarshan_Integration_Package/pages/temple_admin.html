@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Temple Admin Dashboard | Divya Darshan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: "var(--primary)",
+            "primary-dim": "var(--primary-dim)",
+            secondary: "var(--secondary)",
+            surface: "#f7f8fd",
+            ink: "#1f2749",
+            muted: "#66708f"
+          },
+          boxShadow: {
+            divine: "0px 12px 32px rgba(26,35,126,0.06)"
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --primary: #4c56af;
+      --primary-dim: #38429a;
+      --secondary: #f5a623;
+    }
+    body {
+      font-family: "Inter", sans-serif;
+      color: #1f2749;
+      background:
+        radial-gradient(circle at top left, rgba(76,86,175,0.16), transparent 34%),
+        radial-gradient(circle at bottom right, rgba(245,166,35,0.12), transparent 26%),
+        linear-gradient(180deg, #fbfcff 0%, #f5f6fd 100%);
+    }
+    h1, h2, h3, h4 {
+      font-family: "Manrope", sans-serif;
+    }
+    .glass-nav {
+      background: rgba(255,255,255,0.82);
+      backdrop-filter: blur(24px);
+    }
+    .surface-card {
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(18px);
+      box-shadow: 0px 12px 32px rgba(26,35,126,0.06);
+    }
+    .field {
+      width: 100%;
+      border: 0;
+      border-radius: 0.9rem;
+      background: #eef1fb;
+      padding: 0.9rem 1rem;
+      color: #1f2749;
+      outline: none;
+    }
+    .field:focus {
+      box-shadow: 0 0 0 4px rgba(76,86,175,0.12);
+    }
+    .tab-btn.active {
+      background: rgba(76,86,175,0.12);
+      color: var(--primary);
+    }
+    .admin-tab {
+      display: none;
+    }
+    .admin-tab.active {
+      display: block;
+    }
+    .toast {
+      animation: toastIn 180ms ease;
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #edf0fb 25%, #f7f8fd 40%, #edf0fb 60%);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s linear infinite;
+    }
+    @keyframes shimmer {
+      from { background-position: 200% 0; }
+      to { background-position: -200% 0; }
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <header class="glass-nav sticky top-0 z-40 shadow-divine">
+    <div class="max-w-7xl mx-auto px-4 md:px-6 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <div id="navLogo" class="w-14 h-14 rounded-2xl bg-white shadow-divine flex items-center justify-center text-xl overflow-hidden">
+            <img src="/assets/news/logo.png" alt="Divya Darshan Logo" class="h-10 w-auto object-contain" />
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Temple Admin Panel</p>
+            <h1 id="dashboardTitle" class="text-2xl font-extrabold mt-1">Temple Dashboard</h1>
+            <p id="dashboardSubtitle" class="text-sm text-muted mt-1">Bookings, donations, QR scans, and profile controls.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <a id="micrositeLink" href="#" target="_blank" class="rounded-xl bg-[#eef1fb] px-4 py-3 text-sm font-semibold text-primary">Open Microsite</a>
+          <button id="logoutBtn" type="button" class="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-divine">Logout</button>
+        </div>
+      </div>
+      <div id="tabBar" class="mt-4 flex gap-2 overflow-x-auto pb-1"></div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-8 space-y-6">
+    <section id="loadingShell" class="grid gap-6">
+      <div class="skeleton h-40 rounded-[28px]"></div>
+      <div class="grid md:grid-cols-2 xl:grid-cols-4 gap-6">
+        <div class="skeleton h-40 rounded-[28px]"></div>
+        <div class="skeleton h-40 rounded-[28px]"></div>
+        <div class="skeleton h-40 rounded-[28px]"></div>
+        <div class="skeleton h-40 rounded-[28px]"></div>
+      </div>
+    </section>
+
+    <section id="dashboardShell" class="hidden space-y-6">
+      <div id="messageBar" class="hidden rounded-[24px] px-5 py-4 text-sm font-medium"></div>
+
+      <section id="tab-overview" class="admin-tab active">
+        <div class="grid md:grid-cols-2 xl:grid-cols-4 gap-6">
+          <div class="surface-card rounded-[28px] p-6">
+            <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Bookings Today</p>
+            <h2 id="kpiBookingsToday" class="text-4xl font-extrabold mt-4">0</h2>
+          </div>
+          <div class="surface-card rounded-[28px] p-6">
+            <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Bookings This Month</p>
+            <h2 id="kpiBookingsMonth" class="text-4xl font-extrabold mt-4">0</h2>
+          </div>
+          <div class="surface-card rounded-[28px] p-6">
+            <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Donations</p>
+            <h2 id="kpiDonations" class="text-4xl font-extrabold mt-4">INR 0</h2>
+          </div>
+          <div class="surface-card rounded-[28px] p-6">
+            <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">QR Scans</p>
+            <h2 id="kpiScans" class="text-4xl font-extrabold mt-4">0</h2>
+          </div>
+        </div>
+        <div class="grid xl:grid-cols-[0.95fr_1.05fr] gap-6 mt-6">
+          <div class="surface-card rounded-[28px] p-6">
+            <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Temple Status</p>
+            <div class="grid md:grid-cols-2 gap-4 mt-5 text-sm">
+              <div class="rounded-[24px] bg-[#eef1fb] p-5">
+                <p class="font-semibold">Active Sevas</p>
+                <p id="overviewSevas" class="text-2xl font-extrabold mt-2">0</p>
+              </div>
+              <div class="rounded-[24px] bg-[#eef1fb] p-5">
+                <p class="font-semibold">Total Booking Counter</p>
+                <p id="overviewBookingCounter" class="text-2xl font-extrabold mt-2">0</p>
+              </div>
+              <div class="rounded-[24px] bg-[#eef1fb] p-5">
+                <p class="font-semibold">Donation Counter</p>
+                <p id="overviewDonationCounter" class="text-2xl font-extrabold mt-2">INR 0</p>
+              </div>
+              <div class="rounded-[24px] bg-[#eef1fb] p-5">
+                <p class="font-semibold">Temple Status</p>
+                <p id="overviewTempleStatus" class="text-2xl font-extrabold mt-2">Active</p>
+              </div>
+            </div>
+          </div>
+          <div class="surface-card rounded-[28px] p-6">
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">QR Analytics</p>
+                <h3 class="text-2xl font-extrabold mt-2">Scans over the last 30 days</h3>
+              </div>
+            </div>
+            <div id="scanChart" class="mt-6 rounded-[24px] bg-[#eef1fb] p-5 min-h-[260px]"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-bookings" class="admin-tab">
+        <div class="surface-card rounded-[28px] p-6">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Bookings</p>
+              <h3 class="text-2xl font-extrabold mt-2">Temple booking records</h3>
+            </div>
+            <button id="exportBookingsBtn" type="button" class="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-divine">Export CSV</button>
+          </div>
+          <div id="bookingsTable" class="mt-6 overflow-x-auto"></div>
+        </div>
+      </section>
+
+      <section id="tab-orders" class="admin-tab">
+        <div class="surface-card rounded-[28px] p-6">
+          <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Prasadam Orders</p>
+          <h3 class="text-2xl font-extrabold mt-2">Temple pickup orders</h3>
+          <div id="ordersTable" class="mt-6 overflow-x-auto"></div>
+        </div>
+      </section>
+
+      <section id="tab-donations" class="admin-tab">
+        <div class="surface-card rounded-[28px] p-6">
+          <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Donations</p>
+          <h3 class="text-2xl font-extrabold mt-2">Temple donation ledger</h3>
+          <div id="donationsTable" class="mt-6 overflow-x-auto"></div>
+        </div>
+      </section>
+
+      <section id="tab-analytics" class="admin-tab">
+        <div class="grid xl:grid-cols-[1fr_1fr] gap-6">
+          <div class="surface-card rounded-[28px] p-6">
+            <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Temple Summary</p>
+            <div id="analyticsSummary" class="mt-6 grid gap-4"></div>
+          </div>
+          <div class="surface-card rounded-[28px] p-6">
+            <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">QR Scan Chart</p>
+            <div id="analyticsChart" class="mt-6 rounded-[24px] bg-[#eef1fb] p-5 min-h-[280px]"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-profile" class="admin-tab">
+        <div class="surface-card rounded-[28px] p-6 md:p-8">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Edit Profile</p>
+              <h3 class="text-2xl font-extrabold mt-2">Live microsite profile editor</h3>
+            </div>
+            <button id="saveProfileBtn" type="button" class="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-divine">Save Profile</button>
+          </div>
+          <form id="profileForm" class="mt-6 grid gap-5">
+            <div class="grid md:grid-cols-2 gap-4">
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Temple Name</span>
+                <input class="field" data-profile-field="temple_name" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Deity Name</span>
+                <input class="field" data-profile-field="deity_name" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Admin Phone</span>
+                <input class="field" data-profile-field="admin_phone" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Website URL</span>
+                <input class="field" data-profile-field="website_url" />
+              </label>
+              <label class="grid gap-2 md:col-span-2">
+                <span class="text-sm font-semibold">Tagline</span>
+                <textarea class="field min-h-[110px]" data-profile-field="tagline"></textarea>
+              </label>
+              <label class="grid gap-2 md:col-span-2">
+                <span class="text-sm font-semibold">Dress Code</span>
+                <textarea class="field min-h-[110px]" data-profile-field="dress_code"></textarea>
+              </label>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-4">
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Primary Colour</span>
+                <input class="field h-14 p-2" data-profile-field="primary_color" type="color" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Secondary Colour</span>
+                <input class="field h-14 p-2" data-profile-field="secondary_color" type="color" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Accent Colour</span>
+                <input class="field h-14 p-2" data-profile-field="accent_color" type="color" />
+              </label>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-4">
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Google Maps URL</span>
+                <input class="field" data-profile-field="google_maps_url" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Live Stream URL</span>
+                <input class="field" data-profile-field="live_stream_url" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Virtual Tour URL</span>
+                <input class="field" data-profile-field="virtual_tour_url" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Gallery URLs (one per line)</span>
+                <textarea id="galleryUrlsField" class="field min-h-[120px]"></textarea>
+              </label>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-4">
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Darshan Timings JSON</span>
+                <textarea id="timingsJsonField" class="field min-h-[220px]"></textarea>
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Facilities JSON</span>
+                <textarea id="facilitiesJsonField" class="field min-h-[220px]"></textarea>
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Features JSON</span>
+                <textarea id="featuresJsonField" class="field min-h-[220px]"></textarea>
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">FAQs JSON</span>
+                <textarea id="faqsJsonField" class="field min-h-[220px]"></textarea>
+              </label>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section id="tab-sevas" class="admin-tab">
+        <div class="surface-card rounded-[28px] p-6">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Sevas Manager</p>
+              <h3 class="text-2xl font-extrabold mt-2">Temple seva catalogue</h3>
+            </div>
+            <button id="addSevaBtn" type="button" class="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-divine">Add Seva</button>
+          </div>
+          <div id="sevasEditor" class="mt-6 grid gap-4"></div>
+          <button id="saveSevasBtn" type="button" class="mt-6 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-divine">Save Sevas</button>
+        </div>
+      </section>
+
+      <section id="tab-events" class="admin-tab">
+        <div class="surface-card rounded-[28px] p-6">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Events Manager</p>
+              <h3 class="text-2xl font-extrabold mt-2">Upcoming temple events</h3>
+            </div>
+            <button id="addEventBtn" type="button" class="rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-divine">Add Event</button>
+          </div>
+          <div id="eventsEditor" class="mt-6 grid gap-4"></div>
+          <button id="saveEventsBtn" type="button" class="mt-6 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-divine">Save Events</button>
+        </div>
+      </section>
+
+      <section id="tab-settings" class="admin-tab">
+        <div class="surface-card rounded-[28px] p-6 md:p-8">
+          <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary">Settings</p>
+          <h3 class="text-2xl font-extrabold mt-2">Password and feature settings</h3>
+          <div class="grid md:grid-cols-2 gap-4 mt-6">
+            <label class="grid gap-2">
+              <span class="text-sm font-semibold">New Password</span>
+              <input id="newPasswordField" class="field" type="password" placeholder="Minimum 8 characters" />
+            </label>
+            <label class="grid gap-2">
+              <span class="text-sm font-semibold">Confirm Password</span>
+              <input id="confirmPasswordField" class="field" type="password" />
+            </label>
+          </div>
+          <button id="saveSettingsBtn" type="button" class="mt-6 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white shadow-divine">Update Settings</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="toastStack" class="fixed bottom-4 right-4 z-50 space-y-3"></div>
+
+  <script>
+    const slug = window.location.pathname.split("/")[2] || "";
+    const authKey = `templeAdminToken:${slug}`;
+    const tabs = ["overview", "bookings", "orders", "donations", "analytics", "profile", "sevas", "events", "settings"];
+    let token = "";
+    let profile = null;
+    let summary = null;
+    let bookings = [];
+    let donations = [];
+    let orders = [];
+    let sevasDraft = [];
+    let eventsDraft = [];
+
+    const byId = (id) => document.getElementById(id);
+
+    function showToast(message, kind = "info") {
+      const el = document.createElement("div");
+      const bg = kind === "success" ? "bg-emerald-500" : kind === "error" ? "bg-rose-500" : "bg-primary";
+      el.className = `toast rounded-2xl ${bg} text-white px-4 py-3 shadow-divine max-w-sm`;
+      el.textContent = message;
+      byId("toastStack").appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(8px)";
+        setTimeout(() => el.remove(), 180);
+      }, 3000);
+    }
+
+    function currency(value) {
+      return `INR ${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+    }
+
+    function setMessage(message, kind = "info") {
+      const bar = byId("messageBar");
+      bar.classList.remove("hidden");
+      bar.className = `rounded-[24px] px-5 py-4 text-sm font-medium ${kind === "error" ? "bg-rose-50 text-rose-600" : kind === "success" ? "bg-emerald-50 text-emerald-600" : "bg-[#eef1fb] text-muted"}`;
+      bar.textContent = message;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll("\"", "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function redirectToLogin() {
+      sessionStorage.removeItem(authKey);
+      window.location.href = `/temple/${slug}/admin/login`;
+    }
+
+    function authHeaders() {
+      return { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+    }
+
+    function showTab(name) {
+      document.querySelectorAll(".admin-tab").forEach((tab) => tab.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach((button) => button.classList.remove("active"));
+      byId(`tab-${name}`).classList.add("active");
+      byId(`tabbtn-${name}`).classList.add("active");
+    }
+
+    function renderTabBar() {
+      byId("tabBar").innerHTML = tabs.map((name, index) => `
+        <button id="tabbtn-${name}" type="button" class="tab-btn ${index === 0 ? "active" : ""} rounded-full bg-white/80 px-4 py-2 text-sm font-semibold text-muted shadow-divine whitespace-nowrap">
+          ${name.charAt(0).toUpperCase() + name.slice(1)}
+        </button>
+      `).join("");
+      tabs.forEach((name) => {
+        byId(`tabbtn-${name}`).addEventListener("click", () => showTab(name));
+      });
+    }
+
+    async function fetchJson(url) {
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      if (res.status === 401 || res.status === 403) {
+        redirectToLogin();
+        throw new Error("Session expired. Please log in again.");
+      }
+      if (!res.ok) throw new Error(data.error || `Request failed: ${url}`);
+      return data;
+    }
+
+    async function loadDashboard() {
+      token = sessionStorage.getItem(authKey) || "";
+      if (!token) return redirectToLogin();
+      try {
+        const [summaryData, profileData, bookingsData, donationsData, ordersData] = await Promise.all([
+          fetchJson(`/api/temple/${slug}/admin/summary`),
+          fetchJson(`/api/temple/${slug}`),
+          fetchJson(`/api/temple/${slug}/admin/bookings`),
+          fetchJson(`/api/temple/${slug}/admin/donations`),
+          fetchJson(`/api/temple/${slug}/admin/orders`)
+        ]);
+        summary = summaryData;
+        profile = profileData;
+        bookings = bookingsData.bookings || [];
+        donations = donationsData.donations || [];
+        orders = ordersData.orders || [];
+        sevasDraft = JSON.parse(JSON.stringify(profile.sevas || []));
+        eventsDraft = JSON.parse(JSON.stringify(profile.events || []));
+        renderDashboard();
+        byId("loadingShell").classList.add("hidden");
+        byId("dashboardShell").classList.remove("hidden");
+      } catch (error) {
+        setMessage(error.message, "error");
+      }
+    }
+
+    function renderDashboard() {
+      document.documentElement.style.setProperty("--primary", profile.primary_color || "#4c56af");
+      document.documentElement.style.setProperty("--primary-dim", "#38429a");
+      document.documentElement.style.setProperty("--secondary", profile.secondary_color || "#f5a623");
+      if (profile.logo_url) byId("navLogo").innerHTML = `<img src="${profile.logo_url}" alt="${profile.temple_name}" class="w-full h-full object-cover rounded-2xl" />`;
+      byId("dashboardTitle").textContent = profile.temple_name;
+      byId("dashboardSubtitle").textContent = `${profile.slug} • ${profile.city || "Temple city"} • status ${profile.status || "active"}`;
+      byId("micrositeLink").href = `/temple/${slug}`;
+
+      byId("kpiBookingsToday").textContent = summary.bookings_today || 0;
+      byId("kpiBookingsMonth").textContent = summary.bookings_month || 0;
+      byId("kpiDonations").textContent = currency(summary.donations_total || 0);
+      byId("kpiScans").textContent = summary.qr_scans_total || 0;
+      byId("overviewSevas").textContent = summary.active_sevas || 0;
+      byId("overviewBookingCounter").textContent = summary.total_bookings_counter || 0;
+      byId("overviewDonationCounter").textContent = currency(summary.total_donations_counter || 0);
+      byId("overviewTempleStatus").textContent = profile.status || "active";
+
+      renderScanChart(byId("scanChart"), summary.scan_chart || []);
+      renderBookings();
+      renderOrders();
+      renderDonations();
+      renderAnalytics();
+      renderProfileForm();
+      renderSevasEditor();
+      renderEventsEditor();
+    }
+
+    function renderScanChart(container, points) {
+      if (!points.length) {
+        container.innerHTML = `<div class="text-sm text-muted">No scan data available yet.</div>`;
+        return;
+      }
+      const max = Math.max(...points.map((item) => Number(item.count || 0)), 1);
+      const bars = points.map((item, index) => {
+        const height = Math.max(10, Math.round((Number(item.count || 0) / max) * 160));
+        const x = 12 + index * 18;
+        return `
+          <g>
+            <rect x="${x}" y="${180 - height}" width="12" height="${height}" rx="6" fill="var(--primary)"></rect>
+            ${index % 5 === 0 ? `<text x="${x}" y="196" fill="#66708f" font-size="9">${item.date.slice(5)}</text>` : ""}
+          </g>
+        `;
+      }).join("");
+      container.innerHTML = `
+        <svg viewBox="0 0 580 210" class="w-full">
+          <rect x="0" y="0" width="580" height="210" rx="24" fill="white"></rect>
+          ${bars}
+        </svg>
+      `;
+    }
+
+    function renderBookings() {
+      byId("bookingsTable").innerHTML = renderTable(
+        ["Ticket ID", "Visit Date", "Slot", "Type", "Qty", "Phone", "Status"],
+        bookings.map((booking) => [
+          booking.id,
+          booking.visit_date || "-",
+          booking.slot || "-",
+          booking.ticket_type || "-",
+          booking.qty,
+          booking.phone || "-",
+          booking.status || "-"
+        ])
+      );
+    }
+
+    function renderOrders() {
+      byId("ordersTable").innerHTML = renderTable(
+        ["Order ID", "Items", "Phone", "Pickup Slot", "Total", "Status"],
+        orders.map((order) => [
+          order.id,
+          Array.isArray(order.items) ? order.items.map((item) => `${item.name} x${item.qty}`).join(", ") : "-",
+          order.phone || "-",
+          order.pickup_slot || "-",
+          currency(order.total || 0),
+          order.status || "-"
+        ])
+      );
+    }
+
+    function renderDonations() {
+      byId("donationsTable").innerHTML = renderTable(
+        ["Donation ID", "Donor", "Cause", "Amount", "Reference", "Created"],
+        donations.map((donation) => [
+          donation.id,
+          donation.donor_name || "-",
+          donation.cause || "Temple Donation",
+          currency(donation.amount || 0),
+          donation.payment_ref || "-",
+          donation.created_at ? new Date(donation.created_at).toLocaleString() : "-"
+        ])
+      );
+    }
+
+    function renderAnalytics() {
+      byId("analyticsSummary").innerHTML = `
+        <div class="rounded-[24px] bg-[#eef1fb] p-5"><p class="font-semibold">Bookings Total</p><p class="text-2xl font-extrabold mt-2">${summary.bookings_total || 0}</p></div>
+        <div class="rounded-[24px] bg-[#eef1fb] p-5"><p class="font-semibold">Donations Total</p><p class="text-2xl font-extrabold mt-2">${currency(summary.donations_total || 0)}</p></div>
+        <div class="rounded-[24px] bg-[#eef1fb] p-5"><p class="font-semibold">QR Scans Total</p><p class="text-2xl font-extrabold mt-2">${summary.qr_scans_total || 0}</p></div>
+        <div class="rounded-[24px] bg-[#eef1fb] p-5"><p class="font-semibold">Active Sevas</p><p class="text-2xl font-extrabold mt-2">${summary.active_sevas || 0}</p></div>
+      `;
+      renderScanChart(byId("analyticsChart"), summary.scan_chart || []);
+    }
+
+    function renderProfileForm() {
+      document.querySelectorAll("[data-profile-field]").forEach((input) => {
+        input.value = profile[input.dataset.profileField] ?? "";
+      });
+      byId("galleryUrlsField").value = (profile.gallery_urls || []).join("\n");
+      byId("timingsJsonField").value = JSON.stringify(profile.darshan_timings || [], null, 2);
+      byId("facilitiesJsonField").value = JSON.stringify(profile.facilities || {}, null, 2);
+      byId("featuresJsonField").value = JSON.stringify(profile.features_enabled || {}, null, 2);
+      byId("faqsJsonField").value = JSON.stringify(profile.faqs || [], null, 2);
+    }
+
+    function renderSevasEditor() {
+      byId("sevasEditor").innerHTML = sevasDraft.length
+        ? sevasDraft.map((item, index) => `
+          <div class="rounded-[24px] bg-[#eef1fb] p-5">
+            <div class="flex items-center justify-between gap-4 mb-4">
+              <h4 class="text-xl font-extrabold">Seva ${index + 1}</h4>
+              <button type="button" class="text-rose-600 font-semibold" onclick="removeSeva(${index})">Remove</button>
+            </div>
+            <div class="grid md:grid-cols-2 gap-4">
+              <input class="field" placeholder="Name" value="${escapeHtml(item.name)}" data-seva-field="${index}:name" />
+              <input class="field" placeholder="Price" type="number" min="0" step="0.01" value="${escapeHtml(item.price)}" data-seva-field="${index}:price" />
+              <input class="field" placeholder="Duration" type="number" min="0" value="${escapeHtml(item.duration_min)}" data-seva-field="${index}:duration_min" />
+              <input class="field" placeholder="Slots per day" type="number" min="0" value="${escapeHtml(item.slots_per_day)}" data-seva-field="${index}:slots_per_day" />
+              <textarea class="field md:col-span-2 min-h-[110px]" placeholder="Description" data-seva-field="${index}:description">${escapeHtml(item.description)}</textarea>
+            </div>
+          </div>
+        `).join("")
+        : `<div class="rounded-[24px] bg-[#eef1fb] p-5 text-sm text-muted">No sevas added yet.</div>`;
+      document.querySelectorAll("[data-seva-field]").forEach((input) => input.addEventListener("input", () => {
+        const [index, field] = input.dataset.sevaField.split(":");
+        sevasDraft[Number(index)][field] = input.value;
+      }));
+    }
+
+    function renderEventsEditor() {
+      byId("eventsEditor").innerHTML = eventsDraft.length
+        ? eventsDraft.map((item, index) => `
+          <div class="rounded-[24px] bg-[#eef1fb] p-5">
+            <div class="flex items-center justify-between gap-4 mb-4">
+              <h4 class="text-xl font-extrabold">Event ${index + 1}</h4>
+              <button type="button" class="text-rose-600 font-semibold" onclick="removeEvent(${index})">Remove</button>
+            </div>
+            <div class="grid md:grid-cols-2 gap-4">
+              <input class="field" placeholder="Title" value="${escapeHtml(item.title)}" data-event-field="${index}:title" />
+              <input class="field" type="date" value="${escapeHtml(item.date)}" data-event-field="${index}:date" />
+              <input class="field md:col-span-2" placeholder="Image URL" value="${escapeHtml(item.image_url)}" data-event-field="${index}:image_url" />
+              <textarea class="field md:col-span-2 min-h-[110px]" placeholder="Description" data-event-field="${index}:description">${escapeHtml(item.description)}</textarea>
+            </div>
+          </div>
+        `).join("")
+        : `<div class="rounded-[24px] bg-[#eef1fb] p-5 text-sm text-muted">No events added yet.</div>`;
+      document.querySelectorAll("[data-event-field]").forEach((input) => input.addEventListener("input", () => {
+        const [index, field] = input.dataset.eventField.split(":");
+        eventsDraft[Number(index)][field] = input.value;
+      }));
+    }
+
+    function renderTable(headers, rows) {
+      if (!rows.length) {
+        return `<div class="rounded-[24px] bg-[#eef1fb] p-6 text-sm text-muted">No records available yet.</div>`;
+      }
+      return `
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-muted">
+              ${headers.map((header) => `<th class="pb-3 pr-4 font-semibold">${header}</th>`).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((row) => `
+              <tr class="border-0">
+                ${row.map((cell) => `<td class="py-3 pr-4 align-top">${cell}</td>`).join("")}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function saveProfile() {
+      try {
+        const payload = {};
+        document.querySelectorAll("[data-profile-field]").forEach((input) => {
+          payload[input.dataset.profileField] = input.value;
+        });
+        payload.gallery_urls = byId("galleryUrlsField").value.split("\n").map((item) => item.trim()).filter(Boolean);
+        payload.darshan_timings = JSON.parse(byId("timingsJsonField").value || "[]");
+        payload.facilities = JSON.parse(byId("facilitiesJsonField").value || "{}");
+        payload.features_enabled = JSON.parse(byId("featuresJsonField").value || "{}");
+        payload.faqs = JSON.parse(byId("faqsJsonField").value || "[]");
+        const res = await fetch(`/api/temple/${slug}/admin/profile`, {
+          method: "PUT",
+          headers: authHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Profile update failed");
+        profile = { ...profile, ...data };
+        renderDashboard();
+        setMessage("Temple profile updated successfully.", "success");
+        showToast("Temple profile updated.", "success");
+      } catch (error) {
+        setMessage(error.message, "error");
+      }
+    }
+
+    async function saveSevas() {
+      try {
+        const res = await fetch(`/api/temple/${slug}/admin/sevas`, {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({ sevas: sevasDraft })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Unable to save sevas");
+        profile.sevas = data.sevas || sevasDraft;
+        summary.active_sevas = profile.sevas.length;
+        renderDashboard();
+        setMessage("Temple sevas updated successfully.", "success");
+      } catch (error) {
+        setMessage(error.message, "error");
+      }
+    }
+
+    async function saveEvents() {
+      try {
+        const res = await fetch(`/api/temple/${slug}/admin/events`, {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({ events: eventsDraft })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Unable to save events");
+        profile.events = data.events || eventsDraft;
+        renderDashboard();
+        setMessage("Temple events updated successfully.", "success");
+      } catch (error) {
+        setMessage(error.message, "error");
+      }
+    }
+
+    async function saveSettings() {
+      try {
+        const password = byId("newPasswordField").value;
+        const confirm = byId("confirmPasswordField").value;
+        if (!password || password.length < 8) throw new Error("New password must be at least 8 characters.");
+        if (password !== confirm) throw new Error("Password confirmation does not match.");
+        const res = await fetch(`/api/temple/${slug}/admin/profile`, {
+          method: "PUT",
+          headers: authHeaders(),
+          body: JSON.stringify({ admin_password: password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Unable to update password");
+        byId("newPasswordField").value = "";
+        byId("confirmPasswordField").value = "";
+        setMessage("Temple admin password updated successfully.", "success");
+      } catch (error) {
+        setMessage(error.message, "error");
+      }
+    }
+
+    function exportBookingsCsv() {
+      const header = ["Ticket ID", "Temple", "Visit Date", "Slot", "Qty", "Phone", "Ticket Type", "Status"];
+      const lines = [header.join(",")];
+      bookings.forEach((booking) => {
+        lines.push([
+          booking.id,
+          booking.temple_name,
+          booking.visit_date || "",
+          booking.slot || "",
+          booking.qty,
+          booking.phone || "",
+          booking.ticket_type || "",
+          booking.status || ""
+        ].map((value) => `"${String(value).replaceAll("\"", "\"\"")}"`).join(","));
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${slug}_bookings.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function addSeva() {
+      sevasDraft.push({ name: "", description: "", price: "", duration_min: "", slots_per_day: "" });
+      renderSevasEditor();
+    }
+
+    function addEvent() {
+      eventsDraft.push({ title: "", date: "", description: "", image_url: "" });
+      renderEventsEditor();
+    }
+
+    function removeSeva(index) {
+      sevasDraft.splice(index, 1);
+      renderSevasEditor();
+    }
+
+    function removeEvent(index) {
+      eventsDraft.splice(index, 1);
+      renderEventsEditor();
+    }
+
+    window.removeSeva = removeSeva;
+    window.removeEvent = removeEvent;
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderTabBar();
+      loadDashboard();
+      byId("logoutBtn").addEventListener("click", redirectToLogin);
+      byId("saveProfileBtn").addEventListener("click", saveProfile);
+      byId("saveSevasBtn").addEventListener("click", saveSevas);
+      byId("saveEventsBtn").addEventListener("click", saveEvents);
+      byId("saveSettingsBtn").addEventListener("click", saveSettings);
+      byId("exportBookingsBtn").addEventListener("click", exportBookingsCsv);
+      byId("addSevaBtn").addEventListener("click", addSeva);
+      byId("addEventBtn").addEventListener("click", addEvent);
+    });
+  </script>
+</body>
+</html>

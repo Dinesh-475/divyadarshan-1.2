@@ -1,9 +1,24 @@
+const crypto = require('crypto');
+const fs = require('fs/promises');
 const path = require('path');
+const EventEmitter = require('events');
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const cheerio = require('cheerio');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 const { createClient } = require('@supabase/supabase-js');
+const {
+  buildBookingPausedPayload,
+  createBookingControlService,
+} = require('./lib/bookingControl');
+const {
+  createQueueStatusHandler,
+  createTrafficMiddleware,
+  startTrafficQueueWorker,
+} = require('./lib/trafficMiddleware');
+const { buildTempleThemeCssVars } = require('./lib/themeUtils');
 
 dotenv.config();
 
@@ -17,6 +32,42 @@ const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || '';
 const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || '';
 const TWILIO_FROM = process.env.TWILIO_FROM || ''; // whatsapp:+14155238886 (sandbox) or +1...
 const TWILIO_CHANNEL = (process.env.TWILIO_CHANNEL || '').toLowerCase(); // 'whatsapp' or 'sms'
+const JWT_SECRET = process.env.JWT_SECRET || 'divyadarshan-local-demo-secret';
+const REDIS_URL = process.env.REDIS_URL || '';
+const BOOKING_PAUSE_SECRET = process.env.BOOKING_PAUSE_SECRET || '';
+const IMAGE_UPLOAD_PROVIDER = (process.env.IMAGE_UPLOAD_PROVIDER || '').toLowerCase();
+const SUPABASE_STORAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || '';
+const LOCAL_TEMPLE_STORE_PATH = path.join(__dirname, 'data', 'registered_temples.local.json');
+const LOCAL_TEMPLE_ACTIVITY_PATH = path.join(__dirname, 'data', 'temple_activity.local.json');
+const DEMO_TEMPLE_DIR = path.join(__dirname, 'data', 'demo-temples');
+
+function createOptionalRedisClient(connectionString) {
+  if (!connectionString) return null;
+  try {
+    // Lazy require so the server still boots if ioredis is not installed yet.
+    // The traffic and booking-control layers fail open when Redis is unavailable.
+    // eslint-disable-next-line global-require, import/no-extraneous-dependencies
+    const Redis = require('ioredis');
+    const client = new Redis(connectionString, {
+      lazyConnect: true,
+      maxRetriesPerRequest: 1,
+      enableAutoPipelining: true,
+    });
+    client.on('error', (error) => {
+      console.warn('[divyadarshan] Redis connection warning:', error?.message || error);
+    });
+    client.connect().catch((error) => {
+      console.warn('[divyadarshan] Redis connect failed, continuing in fail-open mode:', error?.message || error);
+    });
+    return client;
+  } catch (error) {
+    console.warn('[divyadarshan] ioredis is not installed. Traffic queueing will fail open until dependencies are installed.');
+    return null;
+  }
+}
+
+const redis = createOptionalRedisClient(REDIS_URL);
+const redisSubscriber = REDIS_URL ? createOptionalRedisClient(REDIS_URL) : null;
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   // Server can still run to serve static UI, but APIs will error clearly.
@@ -29,11 +80,41 @@ const supabase =
         auth: { persistSession: false },
       })
     : null;
+let supabaseCircuitOpenUntil = 0;
+
+function shouldUseSupabase() {
+  return Boolean(supabase) && Date.now() >= supabaseCircuitOpenUntil;
+}
+
+function markSupabaseUnavailable(error, context = 'Supabase request') {
+  supabaseCircuitOpenUntil = Date.now() + 60 * 1000;
+  console.warn(`[divyadarshan] ${context} fell back to local store:`, error?.message || error);
+}
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '15mb' }));
 const BUILD_ID = new Date().toISOString();
+const bookingEvents = new EventEmitter();
+const bookingEventClients = new Set();
+const ticketEventClients = new Set();
+const VALID_TICKET_STATUSES = new Set(['OPEN', 'CLOSED', 'BLOCKED', 'SOLD_OUT']);
+const DEFAULT_TICKET_STATUS = 'OPEN';
+
+const bookingControl = createBookingControlService({
+  redis,
+  redisSubscriber,
+  supabase,
+  bookingPauseSecret: BOOKING_PAUSE_SECRET,
+  logger: console,
+});
+
+app.use(createTrafficMiddleware({ redis, logger: console }));
+app.get('/api/queue/status/:requestId', createQueueStatusHandler({ redis }));
+startTrafficQueueWorker({ redis, logger: console });
+bookingControl.hydrate().catch((error) => {
+  console.warn('[divyadarshan] Booking control hydrate failed:', error?.message || error);
+});
 
 // Serve the existing static project (so one command runs everything)
 app.use(express.static(path.join(__dirname)));
@@ -47,6 +128,305 @@ function requireSupabase(req, res) {
     return false;
   }
   return true;
+}
+
+async function readLocalTempleStore() {
+  try {
+    const raw = await fs.readFile(LOCAL_TEMPLE_STORE_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      registered_temples: Array.isArray(parsed.registered_temples) ? parsed.registered_temples : [],
+      temple_profiles: Array.isArray(parsed.temple_profiles) ? parsed.temple_profiles : [],
+    };
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return { registered_temples: [], temple_profiles: [] };
+    }
+    throw error;
+  }
+}
+
+async function writeLocalTempleStore(nextStore) {
+  await fs.mkdir(path.dirname(LOCAL_TEMPLE_STORE_PATH), { recursive: true });
+  await fs.writeFile(
+    LOCAL_TEMPLE_STORE_PATH,
+    JSON.stringify(
+      {
+        registered_temples: Array.isArray(nextStore?.registered_temples) ? nextStore.registered_temples : [],
+        temple_profiles: Array.isArray(nextStore?.temple_profiles) ? nextStore.temple_profiles : [],
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+}
+
+async function readLocalTempleActivityStore() {
+  try {
+    const raw = await fs.readFile(LOCAL_TEMPLE_ACTIVITY_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    return {
+      bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
+      donations: Array.isArray(parsed.donations) ? parsed.donations : [],
+      prasadam_orders: Array.isArray(parsed.prasadam_orders) ? parsed.prasadam_orders : [],
+      qr_scans: Array.isArray(parsed.qr_scans) ? parsed.qr_scans : [],
+    };
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return { bookings: [], donations: [], prasadam_orders: [], qr_scans: [] };
+    }
+    throw error;
+  }
+}
+
+async function writeLocalTempleActivityStore(nextStore) {
+  await fs.mkdir(path.dirname(LOCAL_TEMPLE_ACTIVITY_PATH), { recursive: true });
+  await fs.writeFile(
+    LOCAL_TEMPLE_ACTIVITY_PATH,
+    JSON.stringify(
+      {
+        bookings: Array.isArray(nextStore?.bookings) ? nextStore.bookings : [],
+        donations: Array.isArray(nextStore?.donations) ? nextStore.donations : [],
+        prasadam_orders: Array.isArray(nextStore?.prasadam_orders) ? nextStore.prasadam_orders : [],
+        qr_scans: Array.isArray(nextStore?.qr_scans) ? nextStore.qr_scans : [],
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+}
+
+async function appendLocalTempleActivity(kind, row) {
+  const store = await readLocalTempleActivityStore();
+  const key = kind === 'orders' ? 'prasadam_orders' : kind;
+  const next = {
+    ...store,
+    [key]: [...(store[key] || []), row],
+  };
+  await writeLocalTempleActivityStore(next);
+  return row;
+}
+
+async function listLocalTempleActivity(slug, kind) {
+  const store = await readLocalTempleActivityStore();
+  const key = kind === 'orders' ? 'prasadam_orders' : kind;
+  return (store[key] || [])
+    .filter((item) => item.temple_slug === slug || item.temple_key === slug)
+    .sort((a, b) => String(b.created_at || b.scanned_at || '').localeCompare(String(a.created_at || a.scanned_at || '')));
+}
+
+async function upsertLocalTempleProfile(profile) {
+  if (!profile?.slug) return null;
+  const now = new Date().toISOString();
+  const store = await readLocalTempleStore();
+  const registry = {
+    slug: profile.slug,
+    status: profile.status || 'active',
+    created_at: profile.created_at || now,
+    updated_at: now,
+  };
+  const nextRegistered = (store.registered_temples || []).filter((item) => item.slug !== profile.slug);
+  const nextProfiles = (store.temple_profiles || []).filter((item) => item.slug !== profile.slug);
+  const cleanProfile = { ...profile, updated_at: now };
+  delete cleanProfile.source;
+  delete cleanProfile.theme_vars;
+  nextRegistered.push(registry);
+  nextProfiles.push(cleanProfile);
+  await writeLocalTempleStore({ registered_temples: nextRegistered, temple_profiles: nextProfiles });
+  return { ...cleanProfile, status: registry.status, created_at: registry.created_at, updated_at: now };
+}
+
+async function updateLocalTempleProfile(slug, updater) {
+  const existing = await fetchLocalTempleProfile(slug);
+  if (!existing) return null;
+  const patch = typeof updater === 'function' ? updater(existing) : updater;
+  return upsertLocalTempleProfile({ ...existing, ...(patch || {}), slug });
+}
+
+function buildTempleAdminSummary(profile, bookings = [], donations = [], scans = []) {
+  const now = new Date();
+  const todayIso = now.toISOString().slice(0, 10);
+  const monthKey = todayIso.slice(0, 7);
+  const since = new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000);
+  const scanChartMap = new Map();
+
+  for (let i = 0; i < 30; i += 1) {
+    const d = new Date(since.getTime() + i * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    scanChartMap.set(d, 0);
+  }
+  for (const scan of scans || []) {
+    const key = String(scan.scanned_at || scan.created_at || '').slice(0, 10);
+    if (scanChartMap.has(key)) scanChartMap.set(key, Number(scanChartMap.get(key) || 0) + 1);
+  }
+
+  return {
+    slug: profile.slug,
+    temple_name: profile.temple_name,
+    bookings_today: bookings.filter((item) => String(item.visit_date || item.created_at || '').slice(0, 10) === todayIso).length,
+    bookings_month: bookings.filter((item) => String(item.created_at || '').slice(0, 7) === monthKey).length,
+    bookings_total: bookings.length || Number(profile.total_bookings || 0),
+    donations_total: donations.length
+      ? donations.reduce((sum, item) => sum + Number(item.amount || 0), 0)
+      : Number(profile.total_donations || 0),
+    qr_scans_total: scans.length || Number(profile.total_scans || 0),
+    active_sevas: Array.isArray(profile.sevas) ? profile.sevas.length : 0,
+    total_bookings_counter: Number(profile.total_bookings || 0),
+    total_donations_counter: Number(profile.total_donations || 0),
+    scan_chart: Array.from(scanChartMap, ([date, count]) => ({ date, count })),
+  };
+}
+
+async function readDemoTempleProfiles() {
+  try {
+    const entries = await fs.readdir(DEMO_TEMPLE_DIR, { withFileTypes: true });
+    const files = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json'));
+    const profiles = await Promise.all(
+      files.map(async (entry) => {
+        const raw = await fs.readFile(path.join(DEMO_TEMPLE_DIR, entry.name), 'utf8');
+        return JSON.parse(raw);
+      })
+    );
+    return profiles
+      .filter((item) => item && item.slug)
+      .map((item) => ({
+        ...item,
+        source: 'demo-file',
+      }));
+  } catch (error) {
+    if (error?.code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+async function fetchDemoTempleProfile(slug) {
+  const profiles = await readDemoTempleProfiles();
+  return profiles.find((item) => item.slug === slug) || null;
+}
+
+async function upsertLocalTempleRegistration({ registry, profile }) {
+  const store = await readLocalTempleStore();
+  const nextRegistered = (store.registered_temples || []).filter((item) => item.slug !== registry.slug);
+  const nextProfiles = (store.temple_profiles || []).filter((item) => item.slug !== profile.slug);
+  nextRegistered.push(registry);
+  nextProfiles.push(profile);
+  await writeLocalTempleStore({ registered_temples: nextRegistered, temple_profiles: nextProfiles });
+}
+
+async function updateLocalTempleRegistrationStatus(slug, status) {
+  const store = await readLocalTempleStore();
+  const nextRegistered = (store.registered_temples || []).map((item) =>
+    item.slug === slug ? { ...item, status, updated_at: new Date().toISOString() } : item
+  );
+  await writeLocalTempleStore({
+    registered_temples: nextRegistered,
+    temple_profiles: store.temple_profiles || [],
+  });
+  return nextRegistered.find((item) => item.slug === slug) || null;
+}
+
+async function fetchLocalTempleProfile(slug) {
+  const store = await readLocalTempleStore();
+  const profile = (store.temple_profiles || []).find((item) => item.slug === slug);
+  if (!profile) return fetchDemoTempleProfile(slug);
+  const registry = (store.registered_temples || []).find((item) => item.slug === slug);
+  return {
+    ...profile,
+    status: registry?.status || 'active',
+    created_at: registry?.created_at || profile.created_at || null,
+    updated_at: registry?.updated_at || profile.updated_at || null,
+    source: 'local-store',
+  };
+}
+
+async function listLocalTempleProfiles(status = '') {
+  const store = await readLocalTempleStore();
+  const registryRows = status
+    ? (store.registered_temples || []).filter((item) => String(item.status || '').toLowerCase() === status)
+    : (store.registered_temples || []);
+  const profileMap = new Map((store.temple_profiles || []).map((item) => [item.slug, item]));
+  const items = registryRows
+    .map((row) => {
+      const profile = profileMap.get(row.slug);
+      if (!profile) return null;
+      return {
+        ...profile,
+        status: row.status || 'active',
+        created_at: row.created_at || profile.created_at || null,
+        updated_at: row.updated_at || profile.updated_at || null,
+        source: 'local-store',
+      };
+    })
+    .filter(Boolean);
+  const demos = await readDemoTempleProfiles();
+  const filteredDemos = status ? demos.filter((item) => String(item.status || '').toLowerCase() === status) : demos;
+  const existing = new Set(items.map((item) => item.slug));
+  return [
+    ...items,
+    ...filteredDemos.filter((item) => !existing.has(item.slug)),
+  ];
+}
+
+function broadcastBookingEvent(type, booking) {
+  const payload = JSON.stringify({
+    type,
+    booking: booking || null,
+    timestamp: new Date().toISOString(),
+  });
+  bookingEvents.emit('change', { type, booking });
+  for (const res of bookingEventClients) {
+    try {
+      res.write(`event: booking-update\n`);
+      res.write(`data: ${payload}\n\n`);
+    } catch (error) {
+      bookingEventClients.delete(res);
+    }
+  }
+}
+
+function broadcastTicketEvent(type, ticket) {
+  const payload = JSON.stringify({
+    type,
+    ticket: ticket || null,
+    timestamp: new Date().toISOString(),
+  });
+  for (const res of ticketEventClients) {
+    try {
+      res.write(`event: ticket-update\n`);
+      res.write(`data: ${payload}\n\n`);
+    } catch (error) {
+      ticketEventClients.delete(res);
+    }
+  }
+}
+
+function normalizeTicketStatus(status, fallback = DEFAULT_TICKET_STATUS) {
+  const normalized = String(status || fallback).trim().toUpperCase();
+  return VALID_TICKET_STATUSES.has(normalized) ? normalized : fallback;
+}
+
+function toInteger(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.trunc(number) : fallback;
+}
+
+function sanitizeTicketRecord(record) {
+  if (!record) return record;
+  return {
+    ...record,
+    price: Number(record.price || 0),
+    total_seats: toInteger(record.total_seats, 0),
+    available_seats: toInteger(record.available_seats, 0),
+    booked_seats: toInteger(record.booked_seats, 0),
+    booking_limit: Math.max(1, toInteger(record.booking_limit, 1)),
+    booking_enabled: record.booking_enabled !== false,
+    status: normalizeTicketStatus(record.status),
+  };
+}
+
+function computeAvailableSeats(totalSeats, bookedSeats) {
+  return Math.max(0, Math.max(0, toInteger(totalSeats, 0)) - Math.max(0, toInteger(bookedSeats, 0)));
 }
 
 function normalizeTwilioTo(phone) {
@@ -100,6 +480,850 @@ function buildBookingConfirmationText(b) {
   lines.push('');
   lines.push('Show this Ticket ID at the gate.');
   return lines.join('\n');
+}
+
+const TEMPLE_PROFILE_JSON_FIELDS = new Set([
+  'gallery_urls',
+  'darshan_timings',
+  'special_days',
+  'closed_days',
+  'sevas',
+  'prasadam_items',
+  'facilities',
+  'features_enabled',
+  'donation_causes',
+  'events',
+  'faqs',
+  'custom_pages',
+  'service_languages',
+  'major_annual_festivals',
+  'weekly_special_prayers',
+  'special_puja_bookings',
+]);
+
+const TEMPLE_PROFILE_BOOLEAN_FIELDS = new Set([
+  'id_required',
+  'photography_allowed',
+  'mobile_allowed',
+  'prasadam_counter_open',
+  'prasadam_online_order',
+  'donation_enabled',
+  'entry_fee_enabled',
+  'booking_enabled',
+]);
+
+const TEMPLE_PROFILE_INTEGER_FIELDS = new Set([
+  'established_year',
+  'parking_capacity',
+  'total_scans',
+  'total_bookings',
+  'slot_duration',
+  'max_visitors_per_slot',
+  'advance_booking_window',
+]);
+
+const TEMPLE_PROFILE_NUMERIC_FIELDS = new Set([
+  'latitude',
+  'longitude',
+  'entry_fee_general',
+  'entry_fee_vip',
+  'entry_fee_child',
+  'parking_fee_2w',
+  'parking_fee_4w',
+  'total_donations',
+]);
+
+const TEMPLE_PROFILE_ALLOWED_FIELDS = [
+  'temple_name',
+  'religion',
+  'religion_other',
+  'deity_name',
+  'sect_denomination',
+  'temple_type',
+  'established_year',
+  'trust_name',
+  'tagline',
+  'historical_significance',
+  'address_line1',
+  'address_line2',
+  'city',
+  'state',
+  'pincode',
+  'country',
+  'latitude',
+  'longitude',
+  'google_maps_url',
+  'nearest_railway',
+  'nearest_airport',
+  'nearest_bus_stop',
+  'admin_email',
+  'admin_phone',
+  'website_url',
+  'social_facebook',
+  'social_instagram',
+  'social_youtube',
+  'theme_preset',
+  'background_style',
+  'primary_color',
+  'secondary_color',
+  'accent_color',
+  'logo_url',
+  'hero_image_url',
+  'gallery_urls',
+  'darshan_timings',
+  'special_days',
+  'closed_days',
+  'service_languages',
+  'dress_code_mode',
+  'entry_fee_enabled',
+  'entry_fee_currency',
+  'entry_fee_general',
+  'entry_fee_vip',
+  'entry_fee_child',
+  'dress_code',
+  'special_entry_rules',
+  'id_required',
+  'photography_allowed',
+  'mobile_allowed',
+  'sevas',
+  'major_annual_festivals',
+  'weekly_special_prayers',
+  'special_events_text',
+  'prasadam_items',
+  'prasadam_counter_open',
+  'prasadam_online_order',
+  'facilities',
+  'parking_capacity',
+  'parking_fee_2w',
+  'parking_fee_4w',
+  'accommodation_details',
+  'annadanam_timings',
+  'features_enabled',
+  'booking_enabled',
+  'slot_duration',
+  'max_visitors_per_slot',
+  'advance_booking_window',
+  'special_puja_bookings',
+  'live_stream_url',
+  'virtual_tour_url',
+  'donation_enabled',
+  'donation_upi_id',
+  'donation_bank_name',
+  'donation_account_no',
+  'donation_ifsc',
+  'donation_causes',
+  'events',
+  'faqs',
+  'custom_pages',
+  'qr_code_url',
+  'total_scans',
+  'total_bookings',
+  'total_donations',
+];
+
+function slugify(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 80);
+}
+
+function deriveTempleRegistrationSlug(input = {}) {
+  const explicitSlug = slugify(input.slug);
+  if (explicitSlug) return explicitSlug;
+  const name = String(input.temple_name || '').trim();
+  const city = String(input.city || '').trim();
+  return slugify([name, city].filter(Boolean).join(' '));
+}
+
+function toJsonValue(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return fallback;
+    }
+  }
+  return value;
+}
+
+function toBoolean(value, fallback = false) {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
+    if (['false', '0', 'no', 'off'].includes(normalized)) return false;
+  }
+  return Boolean(value);
+}
+
+function toNumberOrNull(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function toIntegerOrNull(value) {
+  const parsed = toNumberOrNull(value);
+  return parsed === null ? null : Math.trunc(parsed);
+}
+
+function cloneDefaultForField(field) {
+  return TEMPLE_PROFILE_JSON_FIELDS.has(field)
+    ? [
+        'gallery_urls',
+        'darshan_timings',
+        'special_days',
+        'closed_days',
+        'sevas',
+        'prasadam_items',
+        'donation_causes',
+        'events',
+        'faqs',
+        'custom_pages',
+        'service_languages',
+        'major_annual_festivals',
+        'weekly_special_prayers',
+        'special_puja_bookings',
+      ].includes(field)
+      ? []
+      : {}
+    : null;
+}
+
+function coerceTempleProfileField(field, value) {
+  if (TEMPLE_PROFILE_JSON_FIELDS.has(field)) {
+    const parsed = toJsonValue(value, cloneDefaultForField(field));
+    if (Array.isArray(cloneDefaultForField(field))) return Array.isArray(parsed) ? parsed : [];
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  }
+  if (TEMPLE_PROFILE_BOOLEAN_FIELDS.has(field)) return toBoolean(value);
+  if (TEMPLE_PROFILE_INTEGER_FIELDS.has(field)) return toIntegerOrNull(value);
+  if (TEMPLE_PROFILE_NUMERIC_FIELDS.has(field)) return toNumberOrNull(value);
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  return String(value);
+}
+
+function sanitizeTempleProfilePayload(input = {}) {
+  const payload = {};
+  for (const field of TEMPLE_PROFILE_ALLOWED_FIELDS) {
+    if (input[field] === undefined) continue;
+    const coerced = coerceTempleProfileField(field, input[field]);
+    if (coerced !== undefined) payload[field] = coerced;
+  }
+  return payload;
+}
+
+function buildTempleMicrositeUrl(req, slug, viaQr = false) {
+  const host = req.get('host');
+  const protocol = req.protocol || 'http';
+  const base = `${protocol}://${host}/temple/${encodeURIComponent(slug)}`;
+  return viaQr ? `${base}?via=qr` : base;
+}
+
+function buildQrCodeUrl(targetUrl) {
+  return `https://api.qrserver.com/v1/create-qr-code/?size=400x400&format=png&data=${encodeURIComponent(targetUrl)}`;
+}
+
+function getTempleDateLabel(dateValue) {
+  const parsed = dateValue ? new Date(dateValue) : new Date();
+  const date = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  return date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+}
+
+function buildTempleSlotsForDate(profile, dateValue) {
+  const dayName = getTempleDateLabel(dateValue);
+  const timing = Array.isArray(profile?.darshan_timings)
+    ? profile.darshan_timings.find((item) => item?.day === dayName && !item?.closed)
+    : null;
+  const sessions = Array.isArray(timing?.sessions) && timing.sessions.length
+    ? timing.sessions
+    : timing?.open && timing?.close
+      ? [{ label: 'Darshan', start: timing.open, end: timing.close }]
+      : [];
+
+  const slotDuration = Number(profile?.slot_duration || 30);
+  const maxVisitors = Number(profile?.max_visitors_per_slot || 0);
+  return sessions.map((session) => ({
+    label: session.label || 'Darshan',
+    start: session.start || '',
+    end: session.end || '',
+    slotDuration,
+    maxVisitors,
+    available: true,
+  }));
+}
+
+async function buildTempleSlotsWithAvailability(profile, dateValue) {
+  const baseSlots = buildTempleSlotsForDate(profile, dateValue);
+  if (!baseSlots.length) return baseSlots;
+
+  const slotKeys = baseSlots.map((slot) => `${slot.label} (${slot.start}-${slot.end})`);
+  let data = [];
+  if (shouldUseSupabase()) {
+    try {
+      const response = await supabase
+        .from('bookings')
+        .select('slot, qty, status')
+        .eq('temple_slug', profile.slug)
+        .eq('visit_date', dateValue);
+      if (response.error) throw response.error;
+      data = response.data || [];
+    } catch (error) {
+      markSupabaseUnavailable(error, 'slot availability');
+      data = await listLocalTempleActivity(profile.slug, 'bookings');
+    }
+  } else {
+    data = await listLocalTempleActivity(profile.slug, 'bookings');
+  }
+
+  const bookedBySlot = new Map();
+  for (const row of data || []) {
+    if (dateValue && String(row.visit_date || '') !== String(dateValue)) continue;
+    if (String(row.status || '').toLowerCase() === 'cancelled') continue;
+    const key = String(row.slot || '');
+    bookedBySlot.set(key, Number(bookedBySlot.get(key) || 0) + Number(row.qty || 0));
+  }
+
+  return baseSlots.map((slot, index) => {
+    const key = slotKeys[index];
+    const total = Math.max(1, Number(slot.maxVisitors || profile?.max_visitors_per_slot || 50));
+    const booked = Number(bookedBySlot.get(key) || 0);
+    const available = Math.max(0, total - booked);
+    return {
+      ...slot,
+      key,
+      total,
+      booked,
+      available,
+      availableLabel: available <= 0 ? 'Full' : `${available} left`,
+      nearlyFull: available > 0 && available / total <= 0.2,
+      isFull: available <= 0,
+    };
+  });
+}
+
+function parseDataUrl(dataUrl) {
+  const match = String(dataUrl || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!match) return null;
+  const mimeType = match[1];
+  const base64 = match[2];
+  const extMap = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+  };
+  return {
+    mimeType,
+    extension: extMap[mimeType] || 'bin',
+    buffer: Buffer.from(base64, 'base64'),
+  };
+}
+
+function isSupportedTempleImageValue(value) {
+  return typeof value === 'string' && value.startsWith('data:image/');
+}
+
+async function uploadTempleAssetIfNeeded(slug, value, folder, index = 0) {
+  if (!isSupportedTempleImageValue(value)) return value;
+  if (!supabase || IMAGE_UPLOAD_PROVIDER !== 'supabase_storage' || !SUPABASE_STORAGE_BUCKET) return value;
+
+  const parsed = parseDataUrl(value);
+  if (!parsed) return value;
+
+  const objectPath = `temples/${slug}/${folder}/${Date.now()}-${index}.${parsed.extension}`;
+  const { error } = await supabase.storage.from(SUPABASE_STORAGE_BUCKET).upload(objectPath, parsed.buffer, {
+    contentType: parsed.mimeType,
+    upsert: true,
+  });
+  if (error) throw error;
+
+  const { data } = supabase.storage.from(SUPABASE_STORAGE_BUCKET).getPublicUrl(objectPath);
+  return data?.publicUrl || value;
+}
+
+async function hydrateTempleAssetFields(slug, profilePayload) {
+  const next = { ...profilePayload };
+
+  if (next.logo_url) {
+    next.logo_url = await uploadTempleAssetIfNeeded(slug, next.logo_url, 'logo');
+  }
+  if (next.hero_image_url) {
+    next.hero_image_url = await uploadTempleAssetIfNeeded(slug, next.hero_image_url, 'hero');
+  }
+  if (Array.isArray(next.gallery_urls) && next.gallery_urls.length) {
+    next.gallery_urls = await Promise.all(
+      next.gallery_urls.map((item, index) => uploadTempleAssetIfNeeded(slug, item, 'gallery', index))
+    );
+  }
+
+  return next;
+}
+
+function getTempleBookingPrice(profile, ticketType) {
+  const normalized = String(ticketType || 'general').trim().toLowerCase();
+  if (normalized === 'vip') return Number(profile?.entry_fee_vip || 0);
+  if (normalized === 'child') return Number(profile?.entry_fee_child || 0);
+  return Number(profile?.entry_fee_general || 0);
+}
+
+function buildTempleTicketId(slug) {
+  return `${slug.toUpperCase().slice(0, 6)}-${Date.now().toString(36).toUpperCase()}`;
+}
+
+function buildTempleBookingConfirmationText(booking, profile) {
+  const lines = [];
+  lines.push('🙏 Divya Darshan Temple Booking Confirmed');
+  lines.push(`Ticket ID: ${booking.id}`);
+  lines.push(`Temple: ${profile?.temple_name || booking.temple_name || booking.temple_slug}`);
+  if (booking.visit_date) lines.push(`Date: ${booking.visit_date}`);
+  if (booking.slot) lines.push(`Slot: ${booking.slot}`);
+  if (booking.ticket_type) lines.push(`Ticket: ${booking.ticket_type}`);
+  lines.push(`Pilgrims: ${booking.qty}`);
+  if (booking.total_amount !== undefined) lines.push(`Amount: INR ${Number(booking.total_amount || 0).toFixed(2)}`);
+  lines.push('Please keep your ticket ID ready for darshan entry.');
+  return lines.join('\n');
+}
+
+function buildTempleSlotKey(slot = {}) {
+  return `${slot.label || 'Darshan'} (${slot.start || ''}-${slot.end || ''})`;
+}
+
+function requireTempleJwt(res) {
+  if (!JWT_SECRET) {
+    res.status(500).json({ error: 'JWT_SECRET is not configured in the server environment.' });
+    return false;
+  }
+  return true;
+}
+
+function templeAuth(req, res, next) {
+  if (!requireTempleJwt(res)) return;
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) return res.status(401).json({ error: 'Unauthorized' });
+
+  try {
+    const claims = jwt.verify(token, JWT_SECRET);
+    if (claims?.role !== 'temple_admin') {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+    if (req.params.slug && claims.sub !== req.params.slug) {
+      return res.status(403).json({ error: 'Token is not valid for this temple.' });
+    }
+    req.templeAdmin = claims;
+    next();
+  } catch {
+    res.status(401).json({ error: 'Invalid token' });
+  }
+}
+
+function getClientIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (Array.isArray(forwarded)) return forwarded[0];
+  if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.split(',')[0].trim();
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+async function trackTempleQrScan(req, slug) {
+  if (!supabase) return null;
+  const payload = {
+    temple_slug: slug,
+    user_agent: req.get('user-agent') || null,
+    ip_hash: crypto.createHash('sha256').update(getClientIp(req)).digest('hex'),
+  };
+
+  await supabase.from('qr_scans').insert(payload);
+
+  const { data: current } = await supabase
+    .from('temple_profiles')
+    .select('total_scans')
+    .eq('slug', slug)
+    .maybeSingle();
+
+  const nextTotal = Number(current?.total_scans || 0) + 1;
+  const { error } = await supabase
+    .from('temple_profiles')
+    .update({ total_scans: nextTotal })
+    .eq('slug', slug);
+
+  if (error) throw error;
+  return nextTotal;
+}
+
+async function touchTempleUpdatedAt(slug) {
+  if (!supabase) return;
+  await supabase
+    .from('registered_temples')
+    .update({ updated_at: new Date().toISOString() })
+    .eq('slug', slug);
+}
+
+async function fetchTempleProfile(slug) {
+  if (shouldUseSupabase()) {
+    try {
+      const { data: profile, error } = await supabase
+        .from('temple_profiles')
+        .select('*')
+        .eq('slug', slug)
+        .maybeSingle();
+
+      if (error) throw error;
+      if (profile) {
+        const { data: registry, error: registryError } = await supabase
+          .from('registered_temples')
+          .select('slug, status, created_at, updated_at')
+          .eq('slug', slug)
+          .maybeSingle();
+
+        if (registryError) throw registryError;
+        return {
+          ...profile,
+          status: registry?.status || 'active',
+          created_at: registry?.created_at || null,
+          updated_at: registry?.updated_at || null,
+          source: 'supabase',
+        };
+      }
+    } catch (error) {
+      markSupabaseUnavailable(error, 'temple profile fetch');
+    }
+  }
+
+  return fetchLocalTempleProfile(slug);
+}
+
+async function fetchTemplePublicProfile(slug) {
+  const profile = await fetchTempleProfile(slug);
+  if (!profile) return { profile: null, error: 'Temple not found.', statusCode: 404 };
+  if (String(profile.status || '').toLowerCase() !== 'active') {
+    return {
+      profile,
+      error: 'This temple microsite is not published yet.',
+      statusCode: 403,
+    };
+  }
+  return { profile, error: null, statusCode: 200 };
+}
+
+async function listPublishedTempleProfiles() {
+  const map = new Map();
+
+  if (shouldUseSupabase()) {
+    try {
+      const TIMEOUT = 3000;
+      const tOut = new Promise((_, rej) => setTimeout(() => rej(new Error('Supabase timeout')), TIMEOUT));
+      await Promise.race([
+        (async () => {
+          const { data: registryRows, error: registryError } = await supabase
+            .from('registered_temples')
+            .select('slug, status, created_at, updated_at')
+            .eq('status', 'active')
+            .order('updated_at', { ascending: false });
+          if (registryError) throw registryError;
+          const slugs = (registryRows || []).map((row) => row.slug).filter(Boolean);
+          if (slugs.length) {
+            const { data: profiles, error: profileError } = await supabase
+              .from('temple_profiles')
+              .select('*')
+              .in('slug', slugs);
+            if (profileError) throw profileError;
+            const profileMap = new Map((profiles || []).map((profile) => [profile.slug, profile]));
+            for (const row of registryRows || []) {
+              const profile = profileMap.get(row.slug);
+              if (!profile) continue;
+              map.set(row.slug, stripTempleSecrets({
+                ...profile,
+                status: row.status,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+                theme_vars: buildTempleThemeCssVars(profile),
+              }));
+            }
+          }
+        })(),
+        tOut,
+      ]);
+    } catch (error) {
+      markSupabaseUnavailable(error, 'published temple list');
+    }
+  }
+
+  const localProfiles = await listLocalTempleProfiles('active');
+  for (const profile of localProfiles) {
+    if (map.has(profile.slug)) continue;
+    map.set(profile.slug, stripTempleSecrets({
+      ...profile,
+      theme_vars: buildTempleThemeCssVars(profile),
+    }));
+  }
+
+  return Array.from(map.values()).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+}
+
+
+async function fetchTicketInventoryById(ticketId) {
+  if (!supabase || !ticketId) return null;
+  const { data, error } = await supabase.from('ticket_inventory').select('*').eq('id', ticketId).maybeSingle();
+  if (error) throw error;
+  return sanitizeTicketRecord(data);
+}
+
+function buildTicketInventoryPayload(input = {}, existingRecord = null) {
+  const eventName = String(input.event_name ?? existingRecord?.event_name ?? '').trim();
+  const ticketType = String(input.ticket_type ?? existingRecord?.ticket_type ?? '').trim();
+  const templeKey = String(input.temple_key ?? existingRecord?.temple_key ?? '').trim();
+  const templeSlugRaw = String(input.temple_slug ?? existingRecord?.temple_slug ?? '').trim();
+  const templeSlug = templeSlugRaw ? slugify(templeSlugRaw) : null;
+  const price = Number(input.price ?? existingRecord?.price ?? 0);
+  const totalSeats = Math.max(0, toInteger(input.total_seats ?? existingRecord?.total_seats ?? 0, 0));
+  const bookingLimit = Math.max(1, toInteger(input.booking_limit ?? existingRecord?.booking_limit ?? 1, 1));
+  const manualStatus = normalizeTicketStatus(input.status ?? existingRecord?.status ?? DEFAULT_TICKET_STATUS);
+  const bookingEnabled = input.booking_enabled !== undefined
+    ? toBoolean(input.booking_enabled, true)
+    : existingRecord?.booking_enabled !== false;
+  const existingBooked = Math.max(0, toInteger(existingRecord?.booked_seats ?? 0, 0));
+  const incomingBooked = input.booked_seats !== undefined ? Math.max(0, toInteger(input.booked_seats, existingBooked)) : existingBooked;
+  const bookedSeats = Math.min(totalSeats, incomingBooked);
+  const explicitAvailable = input.available_seats !== undefined ? Math.max(0, toInteger(input.available_seats, 0)) : null;
+  const computedAvailable = computeAvailableSeats(totalSeats, bookedSeats);
+  const availableSeats = Math.min(totalSeats, explicitAvailable === null ? computedAvailable : explicitAvailable);
+  const derivedStatus = availableSeats <= 0 ? 'SOLD_OUT' : manualStatus;
+
+  if (!eventName) throw new Error('Event name is required.');
+  if (!ticketType) throw new Error('Ticket type is required.');
+  if (!templeKey) throw new Error('Temple key is required.');
+  if (!Number.isFinite(price) || price < 0) throw new Error('Price must be zero or greater.');
+  if (totalSeats < 0) throw new Error('Total seats must be zero or greater.');
+  if (bookingLimit < 1) throw new Error('Booking limit must be at least 1.');
+
+  return {
+    temple_key: templeKey,
+    temple_slug: templeSlug,
+    event_name: eventName,
+    ticket_type: ticketType,
+    price,
+    total_seats: totalSeats,
+    available_seats: availableSeats,
+    booked_seats: bookedSeats,
+    booking_limit: bookingLimit,
+    status: derivedStatus,
+    event_date: input.event_date || existingRecord?.event_date || null,
+    event_time: input.event_time || existingRecord?.event_time || null,
+    description: input.description || existingRecord?.description || null,
+    booking_enabled: bookingEnabled && derivedStatus === 'OPEN',
+    updated_at: new Date().toISOString(),
+  };
+}
+
+async function reserveTicketInventory(ticketId, qty) {
+  if (!supabase || !ticketId) return null;
+
+  try {
+    const { data, error } = await supabase.rpc('reserve_ticket_inventory', {
+      p_ticket_id: ticketId,
+      p_qty: qty,
+    });
+    if (!error && data) {
+      const updated = Array.isArray(data) ? data[0] : data;
+      return sanitizeTicketRecord(updated);
+    }
+  } catch (error) {
+    console.warn('[divyadarshan] ticket reserve rpc fallback:', error?.message || error);
+  }
+
+  const existing = await fetchTicketInventoryById(ticketId);
+  if (!existing) throw new Error('Ticket not found.');
+  if (existing.booking_enabled === false) throw new Error('Ticket booking is disabled.');
+  if (normalizeTicketStatus(existing.status) !== 'OPEN') throw new Error('Ticket is not open for booking.');
+  if (qty > Math.max(1, toInteger(existing.booking_limit, 1))) throw new Error('Requested quantity exceeds booking limit.');
+  if (toInteger(existing.available_seats, 0) < qty) throw new Error('Not enough seats available.');
+
+  const nextAvailable = Math.max(0, toInteger(existing.available_seats, 0) - qty);
+  const nextBooked = Math.max(0, toInteger(existing.booked_seats, 0) + qty);
+  const nextStatus = nextAvailable <= 0 ? 'SOLD_OUT' : 'OPEN';
+
+  const { data, error } = await supabase
+    .from('ticket_inventory')
+    .update({
+      available_seats: nextAvailable,
+      booked_seats: nextBooked,
+      status: nextStatus,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', ticketId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return sanitizeTicketRecord(data);
+}
+
+async function releaseTicketInventory(ticketId, qty) {
+  if (!supabase || !ticketId) return null;
+
+  try {
+    const { data, error } = await supabase.rpc('release_ticket_inventory', {
+      p_ticket_id: ticketId,
+      p_qty: qty,
+    });
+    if (!error && data) {
+      const updated = Array.isArray(data) ? data[0] : data;
+      return sanitizeTicketRecord(updated);
+    }
+  } catch (error) {
+    console.warn('[divyadarshan] ticket release rpc fallback:', error?.message || error);
+  }
+
+  const existing = await fetchTicketInventoryById(ticketId);
+  if (!existing) throw new Error('Ticket not found.');
+
+  const nextBooked = Math.max(0, toInteger(existing.booked_seats, 0) - qty);
+  const nextAvailable = Math.min(toInteger(existing.total_seats, 0), toInteger(existing.available_seats, 0) + qty);
+  const nextStatus =
+    normalizeTicketStatus(existing.status) === 'SOLD_OUT' && nextAvailable > 0 ? 'OPEN' : normalizeTicketStatus(existing.status);
+
+  const { data, error } = await supabase
+    .from('ticket_inventory')
+    .update({
+      available_seats: nextAvailable,
+      booked_seats: nextBooked,
+      status: nextStatus,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', ticketId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return sanitizeTicketRecord(data);
+}
+
+async function ensureBookingAvailable(res) {
+  const state = await bookingControl.getState();
+  if (state.paused) {
+    res.status(503).json(buildBookingPausedPayload(state));
+    return { blocked: true, state };
+  }
+  return { blocked: false, state };
+}
+
+async function createMacroBooking(req, res) {
+  const bookingGate = await ensureBookingAvailable(res);
+  if (bookingGate.blocked) return;
+  if (!requireSupabase(req, res)) return;
+
+  const {
+    id,
+    temple_key,
+    temple_name,
+    visit_date,
+    slot,
+    qty,
+    phone,
+    ticket_type,
+    source,
+    status,
+    temple_slug,
+    ticket_inventory_id,
+    event_name,
+  } = req.body || {};
+
+  if (!id || !temple_key || !temple_name || !qty) {
+    return res.status(400).json({ error: 'Missing required booking fields' });
+  }
+
+  let reservedTicket = null;
+  const requestedQty = Number(qty);
+
+  if (ticket_inventory_id) {
+    try {
+      const ticket = await fetchTicketInventoryById(ticket_inventory_id);
+      if (!ticket) return res.status(404).json({ error: 'Selected ticket was not found.' });
+      if (ticket.temple_key !== temple_key) {
+        return res.status(400).json({ error: 'Selected ticket does not belong to the chosen temple.' });
+      }
+      if (requestedQty > Number(ticket.booking_limit || 1)) {
+        return res.status(400).json({ error: `You can book up to ${ticket.booking_limit} seats for this ticket.` });
+      }
+
+      reservedTicket = await reserveTicketInventory(ticket_inventory_id, requestedQty);
+      broadcastTicketEvent('reserved', reservedTicket);
+    } catch (error) {
+      return res.status(409).json({ error: error.message || 'Ticket is not available for booking.' });
+    }
+  }
+
+  const payload = {
+    id,
+    temple_key,
+    temple_name,
+    temple_slug: temple_slug || reservedTicket?.temple_slug || null,
+    visit_date: visit_date || reservedTicket?.event_date || null,
+    slot: slot || reservedTicket?.event_time || null,
+    qty: requestedQty,
+    phone: phone || null,
+    ticket_type: ticket_type || reservedTicket?.ticket_type || null,
+    source: source || 'Online',
+    status: status || 'Pending',
+    ticket_inventory_id: ticket_inventory_id || null,
+    event_name: event_name || reservedTicket?.event_name || null,
+  };
+
+  const { data, error } = await supabase.from('bookings').insert(payload).select('*').single();
+  if (error) {
+    if (reservedTicket) {
+      try {
+        const restored = await releaseTicketInventory(reservedTicket.id, requestedQty);
+        broadcastTicketEvent('restored', restored);
+      } catch (restoreError) {
+        console.warn('[divyadarshan] failed to restore ticket seats after booking insert error:', restoreError?.message || restoreError);
+      }
+    }
+    return res.status(500).json({ error: error.message });
+  }
+  broadcastBookingEvent('created', data);
+
+  if (payload.phone) {
+    const to = normalizeTwilioTo(payload.phone);
+    if (to) {
+      const body = buildBookingConfirmationText(payload);
+      twilioSendMessage({ to, body })
+        .then(() => {})
+        .catch((sendError) => console.warn('[divyadarshan] Twilio send failed:', sendError?.message || sendError));
+    }
+  }
+
+  res.status(201).json({
+    ...data,
+    ticket_inventory: reservedTicket,
+    total_amount: reservedTicket ? Number(reservedTicket.price || 0) * requestedQty : undefined,
+  });
+}
+
+function stripTempleSecrets(profile) {
+  if (!profile) return profile;
+  const next = { ...profile };
+  delete next.admin_password_hash;
+  return next;
+}
+
+function upsertArrayItem(items, nextItem, keyCandidates = ['id']) {
+  const list = Array.isArray(items) ? [...items] : [];
+  const normalized = nextItem && typeof nextItem === 'object' ? { ...nextItem } : {};
+  const key =
+    keyCandidates
+      .map((candidate) => normalized[candidate])
+      .find((value) => value !== undefined && value !== null && String(value).trim()) ||
+    slugify(normalized.name || normalized.title || `item-${Date.now()}`) ||
+    crypto.randomUUID();
+  normalized.id = key;
+
+  const index = list.findIndex((item) => keyCandidates.some((candidate) => item?.[candidate] === key || item?.id === key));
+  if (index >= 0) list[index] = { ...list[index], ...normalized };
+  else list.unshift(normalized);
+  return list;
 }
 
 const ALLOWED_SCRAPE_HOSTS = new Set(['www.ttdsevaonline.net', 'ttdsevaonline.net']);
@@ -613,6 +1837,403 @@ app.get('/api/version', (req, res) => {
   res.json({ buildId: BUILD_ID });
 });
 
+app.get('/api/admin/booking-control', async (req, res) => {
+  const state = await bookingControl.getState();
+  const audit = req.query?.includeAudit === 'true' ? await bookingControl.getAuditLog() : undefined;
+  res.json({ ...state, audit: audit || undefined });
+});
+
+app.post('/api/admin/booking-control', bookingControl.adminAuth, async (req, res) => {
+  const paused = toBoolean(req.body?.paused, false);
+  const nextState = await bookingControl.setState(
+    {
+      paused,
+      reason: req.body?.reason || '',
+      resumeAt: req.body?.resumeAt || null,
+      adminId: req.bookingControlAdminId || 'global-admin',
+      pausedAt: paused ? new Date().toISOString() : null,
+    },
+    { action: paused ? 'paused' : 'resumed' }
+  );
+  const audit = await bookingControl.getAuditLog();
+  res.json({ ...nextState, audit });
+});
+
+app.get('/api/admin/booking-control/stream', (req, res) => {
+  bookingControl.attachSse(req, res);
+});
+
+app.get('/api/tickets/stream', (req, res) => {
+  res.setHeader('content-type', 'text/event-stream');
+  res.setHeader('cache-control', 'no-cache');
+  res.setHeader('connection', 'keep-alive');
+  res.flushHeaders?.();
+  ticketEventClients.add(res);
+  res.write(`event: ticket-update\n`);
+  res.write(`data: ${JSON.stringify({ type: 'ready', ticket: null, timestamp: new Date().toISOString() })}\n\n`);
+  req.on('close', () => {
+    ticketEventClients.delete(res);
+    res.end();
+  });
+});
+
+app.get('/api/admin/bookings/stream', (req, res) => {
+  res.setHeader('content-type', 'text/event-stream');
+  res.setHeader('cache-control', 'no-cache');
+  res.setHeader('connection', 'keep-alive');
+  res.flushHeaders?.();
+  bookingEventClients.add(res);
+  res.write(`event: booking-update\n`);
+  res.write(`data: ${JSON.stringify({ type: 'ready', booking: null, timestamp: new Date().toISOString() })}\n\n`);
+  req.on('close', () => {
+    bookingEventClients.delete(res);
+    res.end();
+  });
+});
+
+app.get('/api/tickets', async (req, res) => {
+  if (!requireSupabase(req, res)) return;
+
+  const templeKey = req.query?.temple_key ? String(req.query.temple_key).trim() : '';
+  const templeSlug = req.query?.temple_slug ? slugify(req.query.temple_slug) : '';
+  const status = req.query?.status ? normalizeTicketStatus(req.query.status, '') : '';
+  const activeOnly = toBoolean(req.query?.activeOnly, false);
+
+  let query = supabase.from('ticket_inventory').select('*').order('event_date', { ascending: true }).order('created_at', { ascending: false });
+  if (templeKey) query = query.eq('temple_key', templeKey);
+  if (templeSlug) query = query.eq('temple_slug', templeSlug);
+  if (status) query = query.eq('status', status);
+
+  const { data, error } = await query;
+  if (error) return res.status(500).json({ error: error.message });
+
+  let tickets = (data || []).map(sanitizeTicketRecord);
+  if (activeOnly) {
+    tickets = tickets.filter((ticket) => ticket.booking_enabled !== false && ticket.status === 'OPEN');
+  }
+
+  res.json({ tickets });
+});
+
+app.get('/api/tickets/active', async (req, res) => {
+  if (!requireSupabase(req, res)) return;
+
+  const templeKey = req.query?.temple_key ? String(req.query.temple_key).trim() : '';
+  const templeSlug = req.query?.temple_slug ? slugify(req.query.temple_slug) : '';
+
+  let query = supabase
+    .from('ticket_inventory')
+    .select('*')
+    .eq('status', 'OPEN')
+    .eq('booking_enabled', true)
+    .order('event_date', { ascending: true })
+    .order('created_at', { ascending: false });
+
+  if (templeKey) query = query.eq('temple_key', templeKey);
+  if (templeSlug) query = query.eq('temple_slug', templeSlug);
+
+  const { data, error } = await query;
+  if (error) return res.status(500).json({ error: error.message });
+  res.json({ tickets: (data || []).map(sanitizeTicketRecord) });
+});
+
+app.get('/api/admin/tickets', bookingControl.adminAuth, async (req, res) => {
+  if (!requireSupabase(req, res)) return;
+
+  const templeKey = req.query?.temple_key ? String(req.query.temple_key).trim() : '';
+  const templeSlug = req.query?.temple_slug ? slugify(req.query.temple_slug) : '';
+  let query = supabase.from('ticket_inventory').select('*').order('created_at', { ascending: false });
+  if (templeKey) query = query.eq('temple_key', templeKey);
+  if (templeSlug) query = query.eq('temple_slug', templeSlug);
+
+  const { data, error } = await query;
+  if (error) return res.status(500).json({ error: error.message });
+
+  const tickets = (data || []).map(sanitizeTicketRecord);
+  const summary = {
+    totalTickets: tickets.length,
+    totalBookings: tickets.reduce((sum, ticket) => sum + Number(ticket.booked_seats || 0), 0),
+    availableSeats: tickets.reduce((sum, ticket) => sum + Number(ticket.available_seats || 0), 0),
+    soldOutEvents: tickets.filter((ticket) => ticket.status === 'SOLD_OUT').length,
+    activeEvents: tickets.filter((ticket) => ticket.status === 'OPEN').length,
+    closedEvents: tickets.filter((ticket) => ticket.status === 'CLOSED').length,
+    blockedEvents: tickets.filter((ticket) => ticket.status === 'BLOCKED').length,
+    revenue: tickets.reduce((sum, ticket) => sum + Number(ticket.booked_seats || 0) * Number(ticket.price || 0), 0),
+  };
+
+  res.json({ tickets, summary });
+});
+
+app.post('/api/admin/tickets', bookingControl.adminAuth, async (req, res) => {
+  if (!requireSupabase(req, res)) return;
+
+  try {
+    const payload = buildTicketInventoryPayload(req.body || {});
+    let duplicateQuery = supabase
+      .from('ticket_inventory')
+      .select('id')
+      .eq('temple_key', payload.temple_key)
+      .eq('event_name', payload.event_name)
+      .eq('ticket_type', payload.ticket_type)
+      .limit(1);
+    duplicateQuery = payload.event_date ? duplicateQuery.eq('event_date', payload.event_date) : duplicateQuery.is('event_date', null);
+    const { data: duplicate } = await duplicateQuery;
+    if (duplicate?.length) {
+      return res.status(409).json({ error: 'A matching ticket already exists for this temple and date.' });
+    }
+
+    const { data, error } = await supabase.from('ticket_inventory').insert(payload).select('*').single();
+    if (error) return res.status(500).json({ error: error.message });
+    const ticket = sanitizeTicketRecord(data);
+    broadcastTicketEvent('created', ticket);
+    res.status(201).json(ticket);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.put('/api/admin/tickets/:id', bookingControl.adminAuth, async (req, res) => {
+  if (!requireSupabase(req, res)) return;
+
+  try {
+    const existing = await fetchTicketInventoryById(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Ticket not found.' });
+
+    const payload = buildTicketInventoryPayload(req.body || {}, existing);
+    const { data, error } = await supabase
+      .from('ticket_inventory')
+      .update(payload)
+      .eq('id', req.params.id)
+      .select('*')
+      .single();
+    if (error) return res.status(500).json({ error: error.message });
+    const ticket = sanitizeTicketRecord(data);
+    broadcastTicketEvent('updated', ticket);
+    res.json(ticket);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.patch('/api/admin/tickets/:id/status', bookingControl.adminAuth, async (req, res) => {
+  if (!requireSupabase(req, res)) return;
+
+  try {
+    const existing = await fetchTicketInventoryById(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Ticket not found.' });
+
+    const nextStatus = normalizeTicketStatus(req.body?.status, existing.status);
+    const nextAvailable = nextStatus === 'SOLD_OUT' ? 0 : Number(existing.available_seats || 0);
+    const payload = {
+      status: nextAvailable <= 0 ? 'SOLD_OUT' : nextStatus,
+      available_seats: nextAvailable,
+      booking_enabled: nextStatus === 'OPEN',
+      updated_at: new Date().toISOString(),
+    };
+
+    const { data, error } = await supabase
+      .from('ticket_inventory')
+      .update(payload)
+      .eq('id', req.params.id)
+      .select('*')
+      .single();
+    if (error) return res.status(500).json({ error: error.message });
+    const ticket = sanitizeTicketRecord(data);
+    broadcastTicketEvent('status', ticket);
+    res.json(ticket);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.patch('/api/admin/tickets/:id/seats', bookingControl.adminAuth, async (req, res) => {
+  if (!requireSupabase(req, res)) return;
+
+  try {
+    const existing = await fetchTicketInventoryById(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Ticket not found.' });
+
+    const mode = String(req.body?.mode || 'set').trim().toLowerCase();
+    const delta = toInteger(req.body?.delta, 0);
+    let totalSeats = Number(existing.total_seats || 0);
+
+    if (mode === 'increase') totalSeats += Math.max(0, delta);
+    else if (mode === 'decrease') totalSeats = Math.max(Number(existing.booked_seats || 0), totalSeats - Math.max(0, delta));
+    else if (mode === 'set') totalSeats = Math.max(Number(existing.booked_seats || 0), toInteger(req.body?.total_seats, totalSeats));
+
+    const availableSeats = Math.max(0, totalSeats - Number(existing.booked_seats || 0));
+    const nextStatus = availableSeats <= 0 ? 'SOLD_OUT' : normalizeTicketStatus(existing.status === 'SOLD_OUT' ? 'OPEN' : existing.status);
+
+    const { data, error } = await supabase
+      .from('ticket_inventory')
+      .update({
+        total_seats: totalSeats,
+        available_seats: availableSeats,
+        status: nextStatus,
+        booking_enabled: nextStatus === 'OPEN',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', req.params.id)
+      .select('*')
+      .single();
+    if (error) return res.status(500).json({ error: error.message });
+    const ticket = sanitizeTicketRecord(data);
+    broadcastTicketEvent('seats', ticket);
+    res.json(ticket);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.delete('/api/admin/tickets/:id', bookingControl.adminAuth, async (req, res) => {
+  if (!requireSupabase(req, res)) return;
+
+  const existing = await fetchTicketInventoryById(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Ticket not found.' });
+  if (Number(existing.booked_seats || 0) > 0) {
+    return res.status(409).json({ error: 'Booked tickets cannot be deleted. Close or block the ticket instead.' });
+  }
+
+  const { error } = await supabase.from('ticket_inventory').delete().eq('id', req.params.id);
+  if (error) return res.status(500).json({ error: error.message });
+  broadcastTicketEvent('deleted', existing);
+  res.json({ ok: true });
+});
+
+app.get('/api/booking/slots', async (req, res) => {
+  if (!requireSupabase(req, res)) return;
+  try {
+    const state = await bookingControl.getState();
+    const slug = slugify(req.query?.slug || req.query?.templeSlug || req.query?.temple_slug);
+    if (!slug) {
+      return res.json({
+        bookingPaused: Boolean(state.paused),
+        reason: state.reason || '',
+        resumeAt: state.resumeAt || null,
+        slots: [],
+      });
+    }
+
+    const profile = await fetchTempleProfile(slug);
+    if (!profile) return res.status(404).json({ error: 'Temple not found.' });
+    const slots = await buildTempleSlotsWithAvailability(profile, req.query?.date);
+    res.json({
+      bookingPaused: Boolean(state.paused),
+      reason: state.reason || '',
+      resumeAt: state.resumeAt || null,
+      templeSlug: slug,
+      slots,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/booking/:id', async (req, res) => {
+  if (!requireSupabase(req, res)) return;
+
+  const { data, error } = await supabase
+    .from('bookings')
+    .select('*')
+    .eq('id', req.params.id)
+    .maybeSingle();
+  if (error) return res.status(500).json({ error: error.message });
+  if (!data) return res.status(404).json({ error: 'Booking not found.' });
+
+  const response = {
+    ...data,
+    qr_code_url: buildQrCodeUrl(`ticket:${data.id}`),
+  };
+
+  if (data.temple_slug) {
+    try {
+      const profile = await fetchTempleProfile(data.temple_slug);
+      if (profile) {
+        response.temple_profile = stripTempleSecrets({
+          slug: profile.slug,
+          temple_name: profile.temple_name,
+          address_line1: profile.address_line1,
+          address_line2: profile.address_line2,
+          city: profile.city,
+          state: profile.state,
+          pincode: profile.pincode,
+          admin_phone: profile.admin_phone,
+          logo_url: profile.logo_url,
+        });
+      }
+    } catch (error) {}
+  }
+
+  res.json(response);
+});
+
+app.delete('/api/booking/:id', async (req, res) => {
+  let existing = null;
+  if (shouldUseSupabase()) {
+    try {
+      const response = await supabase
+        .from('bookings')
+        .select('*')
+        .eq('id', req.params.id)
+        .maybeSingle();
+      if (response.error) throw response.error;
+      existing = response.data;
+    } catch (error) {
+      console.warn('[divyadarshan] booking cancel lookup fell back to local activity store:', error?.message || error);
+    }
+  }
+  if (!existing) {
+    const store = await readLocalTempleActivityStore();
+    existing = (store.bookings || []).find((booking) => booking.id === req.params.id) || null;
+  }
+  if (!existing) return res.status(404).json({ error: 'Booking not found.' });
+  if (String(existing.status || '').toLowerCase() === 'cancelled') {
+    return res.json({ ok: true, booking: existing });
+  }
+
+  let data = null;
+  if (shouldUseSupabase()) {
+    try {
+      const response = await supabase
+        .from('bookings')
+        .update({ status: 'Cancelled' })
+        .eq('id', req.params.id)
+        .select('*')
+        .single();
+      if (response.error) throw response.error;
+      data = response.data;
+    } catch (error) {
+      console.warn('[divyadarshan] booking cancel update fell back to local activity store:', error?.message || error);
+    }
+  }
+  if (!data) {
+    const store = await readLocalTempleActivityStore();
+    const nextBookings = (store.bookings || []).map((booking) =>
+      booking.id === req.params.id ? { ...booking, status: 'Cancelled', updated_at: new Date().toISOString() } : booking
+    );
+    data = nextBookings.find((booking) => booking.id === req.params.id);
+    await writeLocalTempleActivityStore({ ...store, bookings: nextBookings });
+  }
+
+  if (existing.ticket_inventory_id && Number(existing.qty || 0) > 0) {
+    try {
+      const restored = await releaseTicketInventory(existing.ticket_inventory_id, Number(existing.qty || 0));
+      if (restored) broadcastTicketEvent('restored', restored);
+    } catch (restoreError) {
+      console.warn('[divyadarshan] failed to restore ticket after booking cancel:', restoreError?.message || restoreError);
+    }
+  }
+
+  broadcastBookingEvent('cancelled', data);
+  res.json({
+    ok: true,
+    booking: {
+      ...data,
+      qr_code_url: buildQrCodeUrl(`ticket:${data.id}`),
+    },
+  });
+});
+
 app.get('/api/geo', async (req, res) => {
   const q = req.query?.q;
   if (!q) return res.status(400).json({ error: 'Missing q' });
@@ -772,6 +2393,853 @@ app.post('/api/scrape', async (req, res) => {
   }
 });
 
+app.get('/api/temple/check-slug/:slug', async (req, res) => {
+  const slug = slugify(req.params.slug);
+  if (!slug) return res.status(400).json({ error: 'Invalid slug' });
+  try {
+    let existing = null;
+    if (shouldUseSupabase()) {
+      const { data, error } = await supabase
+        .from('registered_temples')
+        .select('slug')
+        .eq('slug', slug)
+        .maybeSingle();
+      if (!error) existing = data;
+    }
+    if (!existing) {
+      existing = await fetchLocalTempleProfile(slug);
+    }
+    res.json({ slug, available: !existing });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/temple/register', async (req, res) => {
+  try {
+    const merged = { ...(req.body?.profile || {}), ...(req.body || {}) };
+    const slug = deriveTempleRegistrationSlug(merged);
+    const adminPassword = merged.admin_password || merged.password;
+
+    if (!slug) return res.status(400).json({ error: 'Temple slug is required.' });
+    if (!merged.temple_name) return res.status(400).json({ error: 'Temple name is required.' });
+    if (!merged.admin_email) return res.status(400).json({ error: 'Admin email is required.' });
+    if (!adminPassword || String(adminPassword).length < 8) {
+      return res.status(400).json({ error: 'Admin password must be at least 8 characters.' });
+    }
+
+    const localExisting = await fetchLocalTempleProfile(slug);
+    if (localExisting) return res.status(409).json({ error: 'This temple slug is already registered.' });
+
+    if (shouldUseSupabase()) {
+      try {
+        const { data: existing, error: existingError } = await supabase
+          .from('registered_temples')
+          .select('slug')
+          .eq('slug', slug)
+          .maybeSingle();
+        if (existingError) throw existingError;
+        if (existing) return res.status(409).json({ error: 'This temple slug is already registered.' });
+      } catch (error) {
+        console.warn('[divyadarshan] Supabase duplicate slug check failed, continuing with local publish fallback:', error?.message || error);
+      }
+    }
+
+    const micrositeUrl = buildTempleMicrositeUrl(req, slug, true);
+    const profilePayload = sanitizeTempleProfilePayload(merged);
+    profilePayload.temple_name = String(merged.temple_name);
+    profilePayload.admin_email = String(merged.admin_email).trim().toLowerCase();
+    profilePayload.country = profilePayload.country || 'India';
+    profilePayload.religion = profilePayload.religion || null;
+    profilePayload.primary_color = profilePayload.primary_color || '#4c56af';
+    profilePayload.secondary_color = profilePayload.secondary_color || '#f5a623';
+    profilePayload.accent_color = profilePayload.accent_color || '#2ecc71';
+    profilePayload.background_style = profilePayload.background_style || 'Light';
+    profilePayload.theme_preset = profilePayload.theme_preset || null;
+    profilePayload.booking_enabled = toBoolean(profilePayload.booking_enabled, true);
+    profilePayload.slot_duration = profilePayload.slot_duration || 30;
+    profilePayload.advance_booking_window = profilePayload.advance_booking_window || 7;
+    profilePayload.features_enabled =
+      profilePayload.features_enabled && typeof profilePayload.features_enabled === 'object'
+        ? profilePayload.features_enabled
+        : { darshan_booking: true };
+    profilePayload.qr_code_url = buildQrCodeUrl(micrositeUrl);
+    profilePayload.admin_password_hash = await bcrypt.hash(String(adminPassword), 12);
+    const hydratedProfilePayload = await hydrateTempleAssetFields(slug, profilePayload);
+    const nowIso = new Date().toISOString();
+    const registryRecord = {
+      slug,
+      status: 'pending',
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+
+    let createdProfile = { slug, ...hydratedProfilePayload };
+    let persistedVia = 'local-store';
+
+    if (shouldUseSupabase()) {
+      try {
+        const { error: registryError } = await supabase.from('registered_temples').insert(registryRecord);
+        if (registryError) throw registryError;
+
+        const { data: profileData, error: profileError } = await supabase
+          .from('temple_profiles')
+          .insert({ slug, ...hydratedProfilePayload })
+          .select('*')
+          .single();
+        if (profileError) throw profileError;
+        createdProfile = profileData;
+        persistedVia = 'supabase';
+        await touchTempleUpdatedAt(slug);
+      } catch (error) {
+        console.warn('[divyadarshan] Temple registration fell back to local store:', error?.message || error);
+      }
+    }
+
+    await upsertLocalTempleRegistration({
+      registry: registryRecord,
+      profile: { slug, ...createdProfile, created_at: nowIso, updated_at: nowIso },
+    });
+
+    res.status(201).json({
+      ok: true,
+      slug,
+      status: 'pending',
+      persisted_via: persistedVia,
+      microsite_url: buildTempleMicrositeUrl(req, slug),
+      admin_login_url: `${buildTempleMicrositeUrl(req, slug)}/admin/login`,
+      qr_code_url: createdProfile.qr_code_url,
+      theme_vars: buildTempleThemeCssVars(createdProfile),
+      profile: stripTempleSecrets(createdProfile),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error?.message || 'Unable to register temple right now.' });
+  }
+});
+
+app.post('/api/temple/login', async (req, res) => {
+  if (!requireTempleJwt(res)) return;
+
+  const slug = slugify(req.body?.slug);
+  const password = String(req.body?.password || '');
+  const email = req.body?.email ? String(req.body.email).trim().toLowerCase() : '';
+
+  if (!slug || !password) return res.status(400).json({ error: 'Slug and password are required.' });
+
+  const profile = await fetchTempleProfile(slug);
+  if (!profile) return res.status(404).json({ error: 'Temple admin account not found.' });
+  if (String(profile?.status || 'active').toLowerCase() !== 'active') {
+    return res.status(403).json({
+      error: 'TemplePendingApproval',
+      status: profile?.status || 'pending',
+      message: 'Temple admin access will be enabled after the main admin approves this temple.',
+    });
+  }
+  if (email && profile.admin_email !== email) {
+    return res.status(401).json({ error: 'Email does not match this temple account.' });
+  }
+
+  const ok = await bcrypt.compare(password, profile.admin_password_hash);
+  if (!ok) return res.status(401).json({ error: 'Invalid credentials.' });
+
+  const token = jwt.sign(
+    {
+      sub: slug,
+      role: 'temple_admin',
+      email: profile.admin_email,
+    },
+    JWT_SECRET,
+    { expiresIn: '7d' }
+  );
+
+  res.json({
+    token,
+    slug,
+    temple_name: profile.temple_name,
+    admin_email: profile.admin_email,
+    admin_url: `${buildTempleMicrositeUrl(req, slug)}/admin`,
+  });
+});
+
+app.get('/api/temples', async (req, res) => {
+  try {
+    res.json({ temples: await listPublishedTempleProfiles() });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/temples/map', async (req, res) => {
+  try {
+    const published = await listPublishedTempleProfiles();
+
+    res.json({
+      temples: published.map((row) => ({
+        slug: row.slug,
+        name: row.temple_name,
+        city: row.city,
+        state: row.state,
+        religion: row.religion,
+        deity: row.deity_name,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        hero_image_url: row.hero_image_url,
+        primary_color: row.primary_color,
+      })),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/temples/:slug', async (req, res) => {
+  try {
+    const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+    if (!profile) return res.status(statusCode).json({ error: accessError || 'Temple not found.' });
+    if (accessError) return res.status(statusCode).json({ error: 'TemplePendingApproval', status: profile.status, message: accessError });
+    res.json(stripTempleSecrets({ ...profile, theme_vars: buildTempleThemeCssVars(profile) }));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/temples/:slug/slots', async (req, res) => {
+  try {
+    const state = await bookingControl.getState();
+    const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+    if (!profile) return res.status(statusCode).json({ error: accessError || 'Temple not found.' });
+    if (accessError) return res.status(statusCode).json({ error: 'TemplePendingApproval', status: profile.status, message: accessError });
+    const slots = await buildTempleSlotsWithAvailability(profile, req.query?.date);
+    res.json({
+      bookingPaused: Boolean(state.paused),
+      reason: state.reason || '',
+      resumeAt: state.resumeAt || null,
+      templeSlug: req.params.slug,
+      slots,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/admin/temple-registrations', bookingControl.adminAuth, async (req, res) => {
+  const statusFilter = req.query?.status ? String(req.query.status).trim().toLowerCase() : '';
+  try {
+    const map = new Map();
+
+    if (shouldUseSupabase()) {
+      try {
+        let registryQuery = supabase
+          .from('registered_temples')
+          .select('slug, status, created_at, updated_at')
+          .order('created_at', { ascending: false });
+        if (statusFilter) registryQuery = registryQuery.eq('status', statusFilter);
+
+        const { data: registryRows, error: registryError } = await registryQuery;
+        if (registryError) throw registryError;
+
+        const slugs = (registryRows || []).map((row) => row.slug).filter(Boolean);
+        if (slugs.length) {
+          const { data: profiles, error: profileError } = await supabase
+            .from('temple_profiles')
+            .select('slug, temple_name, deity_name, religion, city, state, admin_email, admin_phone')
+            .in('slug', slugs);
+          if (profileError) throw profileError;
+
+          const profileMap = new Map((profiles || []).map((profile) => [profile.slug, profile]));
+          for (const row of registryRows || []) {
+            map.set(row.slug, {
+              slug: row.slug,
+              status: row.status,
+              created_at: row.created_at,
+              updated_at: row.updated_at,
+              ...(profileMap.get(row.slug) || {}),
+            });
+          }
+        }
+      } catch (error) {
+        console.warn('[divyadarshan] admin temple queue fell back to local store:', error?.message || error);
+      }
+    }
+
+    const localProfiles = await listLocalTempleProfiles(statusFilter);
+    for (const profile of localProfiles) {
+      if (map.has(profile.slug)) continue;
+      map.set(profile.slug, {
+        slug: profile.slug,
+        status: profile.status,
+        created_at: profile.created_at,
+        updated_at: profile.updated_at,
+        temple_name: profile.temple_name,
+        deity_name: profile.deity_name,
+        religion: profile.religion,
+        city: profile.city,
+        state: profile.state,
+        admin_email: profile.admin_email,
+        admin_phone: profile.admin_phone,
+      });
+    }
+
+    res.json({ temples: Array.from(map.values()).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.patch('/api/admin/temple-registrations/:slug/status', bookingControl.adminAuth, async (req, res) => {
+  const slug = slugify(req.params.slug);
+  const nextStatus = String(req.body?.status || '').trim().toLowerCase();
+  if (!slug) return res.status(400).json({ error: 'Temple slug is required.' });
+  if (!['pending', 'active', 'suspended'].includes(nextStatus)) {
+    return res.status(400).json({ error: 'Status must be pending, active, or suspended.' });
+  }
+
+  try {
+    let remoteRecord = null;
+    if (shouldUseSupabase()) {
+      try {
+        const { data, error } = await supabase
+          .from('registered_temples')
+          .update({ status: nextStatus, updated_at: new Date().toISOString() })
+          .eq('slug', slug)
+          .select('slug, status, created_at, updated_at')
+          .single();
+        if (error) throw error;
+        remoteRecord = data;
+      } catch (error) {
+        console.warn('[divyadarshan] temple status update fell back to local store:', error?.message || error);
+      }
+    }
+
+    const localRecord = await updateLocalTempleRegistrationStatus(slug, nextStatus);
+    if (!remoteRecord && !localRecord) return res.status(404).json({ error: 'Temple registration not found.' });
+
+    res.json({ ok: true, temple: remoteRecord || localRecord });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/temple/:slug', async (req, res) => {
+  try {
+    const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+    if (!profile) return res.status(statusCode).json({ error: accessError || 'Temple not found.' });
+    if (accessError) return res.status(statusCode).json({ error: 'TemplePendingApproval', status: profile.status, message: accessError });
+    res.json(stripTempleSecrets({ ...profile, theme_vars: buildTempleThemeCssVars(profile) }));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/temple/:slug/timings', async (req, res) => {
+  try {
+    const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+    if (!profile) return res.status(statusCode).json({ error: accessError || 'Temple not found.' });
+    if (accessError) return res.status(statusCode).json({ error: 'TemplePendingApproval', status: profile.status, message: accessError });
+    res.json({
+      slug: req.params.slug,
+      temple_name: profile.temple_name,
+      darshan_timings: profile.darshan_timings || [],
+      special_days: profile.special_days || [],
+      closed_days: profile.closed_days || [],
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/temple/:slug/sevas', async (req, res) => {
+  try {
+    const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+    if (!profile) return res.status(statusCode).json({ error: accessError || 'Temple not found.' });
+    if (accessError) return res.status(statusCode).json({ error: 'TemplePendingApproval', status: profile.status, message: accessError });
+    res.json({ slug: req.params.slug, sevas: profile.sevas || [] });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/temple/:slug/prasadam', async (req, res) => {
+  try {
+    const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+    if (!profile) return res.status(statusCode).json({ error: accessError || 'Temple not found.' });
+    if (accessError) return res.status(statusCode).json({ error: 'TemplePendingApproval', status: profile.status, message: accessError });
+    res.json({
+      slug: req.params.slug,
+      prasadam_counter_open: toBoolean(profile.prasadam_counter_open, true),
+      prasadam_online_order: toBoolean(profile.prasadam_online_order, false),
+      prasadam_items: profile.prasadam_items || [],
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/temple/:slug/events', async (req, res) => {
+  try {
+    const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+    if (!profile) return res.status(statusCode).json({ error: accessError || 'Temple not found.' });
+    if (accessError) return res.status(statusCode).json({ error: 'TemplePendingApproval', status: profile.status, message: accessError });
+    const events = [...(profile.events || [])].sort((a, b) => String(a?.date || '').localeCompare(String(b?.date || '')));
+    res.json({ slug: req.params.slug, events });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/temple/:slug/qr-scan', async (req, res) => {
+  try {
+    const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+    if (!profile) return res.status(statusCode).json({ error: accessError || 'Temple not found.' });
+    if (accessError) return res.status(statusCode).json({ error: 'TemplePendingApproval', status: profile.status, message: accessError });
+    let total = Number(profile.total_scans || 0) + 1;
+    if (shouldUseSupabase()) {
+      try {
+        total = await trackTempleQrScan(req, req.params.slug);
+      } catch (error) {
+        console.warn('[divyadarshan] QR tracking fell back to local activity store:', error?.message || error);
+        await appendLocalTempleActivity('qr_scans', {
+          id: `SCAN-${Date.now().toString(36).toUpperCase()}`,
+          temple_slug: req.params.slug,
+          scanned_at: new Date().toISOString(),
+          user_agent: req.get('user-agent') || null,
+          ip_hash: crypto.createHash('sha256').update(getClientIp(req)).digest('hex'),
+        });
+        const updated = await updateLocalTempleProfile(req.params.slug, { total_scans: total });
+        total = Number(updated?.total_scans || total);
+      }
+    } else {
+      await appendLocalTempleActivity('qr_scans', {
+        id: `SCAN-${Date.now().toString(36).toUpperCase()}`,
+        temple_slug: req.params.slug,
+        scanned_at: new Date().toISOString(),
+        user_agent: req.get('user-agent') || null,
+        ip_hash: crypto.createHash('sha256').update(getClientIp(req)).digest('hex'),
+      });
+      const updated = await updateLocalTempleProfile(req.params.slug, { total_scans: total });
+      total = Number(updated?.total_scans || total);
+    }
+    res.json({ ok: true, slug: req.params.slug, temple_name: profile.temple_name, total_scans: total });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/temple/:slug/admin/summary', templeAuth, async (req, res) => {
+  try {
+    const profile = await fetchTempleProfile(req.params.slug);
+    if (!profile) return res.status(404).json({ error: 'Temple not found.' });
+
+    let bookings = [];
+    let donations = [];
+    let scans = [];
+    if (shouldUseSupabase()) {
+      try {
+        const [bookingsResp, donationsResp, scansResp] = await Promise.all([
+          supabase.from('bookings').select('*').eq('temple_slug', req.params.slug).order('created_at', { ascending: false }),
+          supabase.from('temple_donations').select('*').eq('temple_slug', req.params.slug).order('created_at', { ascending: false }),
+          supabase.from('qr_scans').select('*').eq('temple_slug', req.params.slug).order('scanned_at', { ascending: false }),
+        ]);
+        if (bookingsResp.error) throw bookingsResp.error;
+        if (donationsResp.error) throw donationsResp.error;
+        if (scansResp.error) throw scansResp.error;
+        bookings = bookingsResp.data || [];
+        donations = donationsResp.data || [];
+        scans = scansResp.data || [];
+      } catch (error) {
+        console.warn('[divyadarshan] temple admin summary fell back to local activity store:', error?.message || error);
+      }
+    }
+    if (!bookings.length) bookings = await listLocalTempleActivity(req.params.slug, 'bookings');
+    if (!donations.length) donations = await listLocalTempleActivity(req.params.slug, 'donations');
+    if (!scans.length) scans = await listLocalTempleActivity(req.params.slug, 'qr_scans');
+
+    res.json(buildTempleAdminSummary(profile, bookings, donations, scans));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.put('/api/temple/:slug/admin/profile', templeAuth, async (req, res) => {
+  try {
+    const updates = sanitizeTempleProfilePayload(req.body || {});
+    if (req.body?.admin_password) {
+      updates.admin_password_hash = await bcrypt.hash(String(req.body.admin_password), 12);
+    }
+
+    const hydratedUpdates = await hydrateTempleAssetFields(req.params.slug, updates);
+    if (!Object.keys(hydratedUpdates).length) {
+      return res.status(400).json({ error: 'No valid temple profile fields were provided.' });
+    }
+
+    if (shouldUseSupabase()) {
+      try {
+        const { data, error } = await supabase
+          .from('temple_profiles')
+          .update(hydratedUpdates)
+          .eq('slug', req.params.slug)
+          .select('*')
+          .single();
+
+        if (error) throw error;
+        await touchTempleUpdatedAt(req.params.slug);
+        return res.json(stripTempleSecrets(data));
+      } catch (error) {
+        console.warn('[divyadarshan] temple profile update fell back to local store:', error?.message || error);
+      }
+    }
+
+    const data = await updateLocalTempleProfile(req.params.slug, hydratedUpdates);
+    if (!data) return res.status(404).json({ error: 'Temple not found.' });
+    res.json(stripTempleSecrets(data));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/temple/:slug/admin/sevas', templeAuth, async (req, res) => {
+  try {
+    const profile = await fetchTempleProfile(req.params.slug);
+    if (!profile) return res.status(404).json({ error: 'Temple not found.' });
+
+    const nextSevas = Array.isArray(req.body?.sevas)
+      ? req.body.sevas
+      : upsertArrayItem(profile.sevas || [], req.body?.seva || req.body || {}, ['id', 'name']);
+
+    if (shouldUseSupabase()) {
+      try {
+        const { data, error } = await supabase
+          .from('temple_profiles')
+          .update({ sevas: nextSevas })
+          .eq('slug', req.params.slug)
+          .select('slug, sevas')
+          .single();
+
+        if (error) throw error;
+        await touchTempleUpdatedAt(req.params.slug);
+        return res.json(data);
+      } catch (error) {
+        console.warn('[divyadarshan] temple sevas update fell back to local store:', error?.message || error);
+      }
+    }
+
+    const data = await updateLocalTempleProfile(req.params.slug, { sevas: nextSevas });
+    res.json({ slug: req.params.slug, sevas: data?.sevas || nextSevas });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/temple/:slug/admin/events', templeAuth, async (req, res) => {
+  try {
+    const profile = await fetchTempleProfile(req.params.slug);
+    if (!profile) return res.status(404).json({ error: 'Temple not found.' });
+
+    const nextEvents = Array.isArray(req.body?.events)
+      ? req.body.events
+      : upsertArrayItem(profile.events || [], req.body?.event || req.body || {}, ['id', 'title']);
+
+    if (shouldUseSupabase()) {
+      try {
+        const { data, error } = await supabase
+          .from('temple_profiles')
+          .update({ events: nextEvents })
+          .eq('slug', req.params.slug)
+          .select('slug, events')
+          .single();
+
+        if (error) throw error;
+        await touchTempleUpdatedAt(req.params.slug);
+        return res.json(data);
+      } catch (error) {
+        console.warn('[divyadarshan] temple events update fell back to local store:', error?.message || error);
+      }
+    }
+
+    const data = await updateLocalTempleProfile(req.params.slug, { events: nextEvents });
+    res.json({ slug: req.params.slug, events: data?.events || nextEvents });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/temple/:slug/admin/bookings', templeAuth, async (req, res) => {
+  if (shouldUseSupabase()) {
+    try {
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .eq('temple_slug', req.params.slug)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return res.json({ bookings: data || [] });
+    } catch (error) {
+      console.warn('[divyadarshan] temple bookings list fell back to local activity store:', error?.message || error);
+    }
+  }
+  res.json({ bookings: await listLocalTempleActivity(req.params.slug, 'bookings') });
+});
+
+app.get('/api/temple/:slug/admin/donations', templeAuth, async (req, res) => {
+  if (shouldUseSupabase()) {
+    try {
+      const { data, error } = await supabase
+        .from('temple_donations')
+        .select('*')
+        .eq('temple_slug', req.params.slug)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return res.json({ donations: data || [] });
+    } catch (error) {
+      console.warn('[divyadarshan] temple donations list fell back to local activity store:', error?.message || error);
+    }
+  }
+  res.json({ donations: await listLocalTempleActivity(req.params.slug, 'donations') });
+});
+
+app.get('/api/temple/:slug/admin/orders', templeAuth, async (req, res) => {
+  if (shouldUseSupabase()) {
+    try {
+      const { data, error } = await supabase
+        .from('prasadam_orders')
+        .select('*')
+        .eq('temple_slug', req.params.slug)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return res.json({ orders: data || [] });
+    } catch (error) {
+      console.warn('[divyadarshan] temple orders list fell back to local activity store:', error?.message || error);
+    }
+  }
+  res.json({ orders: await listLocalTempleActivity(req.params.slug, 'orders') });
+});
+
+app.post('/api/temple/:slug/bookings', async (req, res) => {
+  try {
+    const bookingGate = await ensureBookingAvailable(res);
+    if (bookingGate.blocked) return;
+    const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+    if (!profile) return res.status(statusCode).json({ error: accessError || 'Temple not found.' });
+    if (accessError) return res.status(statusCode).json({ error: 'TemplePendingApproval', status: profile.status, message: accessError });
+    if (profile.booking_enabled === false) {
+      return res.status(503).json({ error: 'BookingDisabled', reason: 'This temple has not enabled slot booking yet.' });
+    }
+
+    const qty = Number(req.body?.qty || 0);
+    if (!qty || qty < 1) return res.status(400).json({ error: 'Booking quantity must be at least 1.' });
+
+    const selectedDate = req.body?.visit_date || null;
+    const selectedSlot = String(req.body?.slot || '').trim();
+    const availableSlots = await buildTempleSlotsWithAvailability(profile, selectedDate);
+    const matchedSlot = availableSlots.find((slot) => slot.key === selectedSlot || buildTempleSlotKey(slot) === selectedSlot);
+    if (!matchedSlot) {
+      return res.status(400).json({ error: 'Selected slot is not available for this date.' });
+    }
+    if (qty > Number(matchedSlot.available || 0)) {
+      return res.status(409).json({ error: 'This slot just filled up. Please select another slot.' });
+    }
+
+    const ticketType = String(req.body?.ticket_type || 'General');
+    const unitAmount = getTempleBookingPrice(profile, ticketType);
+    const totalAmount = unitAmount * qty;
+    const bookingPayload = {
+      id: req.body?.id || buildTempleTicketId(req.params.slug),
+      temple_key: req.params.slug,
+      temple_slug: req.params.slug,
+      temple_name: profile.temple_name,
+      visit_date: selectedDate,
+      slot: matchedSlot.key,
+      qty,
+      phone: req.body?.phone || null,
+      ticket_type: ticketType,
+      source: req.body?.source || 'Temple Microsite',
+      status: req.body?.status || 'Pending',
+      created_at: new Date().toISOString(),
+    };
+
+    let data = null;
+    if (shouldUseSupabase()) {
+      try {
+        const response = await supabase.from('bookings').insert(bookingPayload).select('*').single();
+        if (response.error) throw response.error;
+        data = response.data;
+      } catch (error) {
+        console.warn('[divyadarshan] temple booking insert fell back to local activity store:', error?.message || error);
+      }
+    }
+    if (!data) {
+      data = await appendLocalTempleActivity('bookings', bookingPayload);
+    }
+    broadcastBookingEvent('created', data);
+
+    if (shouldUseSupabase() && data !== bookingPayload) {
+      try {
+        await supabase
+          .from('temple_profiles')
+          .update({ total_bookings: Number(profile.total_bookings || 0) + qty })
+          .eq('slug', req.params.slug);
+        await touchTempleUpdatedAt(req.params.slug);
+      } catch (error) {
+        console.warn('[divyadarshan] temple booking counter update fell back to local store:', error?.message || error);
+        await updateLocalTempleProfile(req.params.slug, { total_bookings: Number(profile.total_bookings || 0) + qty });
+      }
+    } else {
+      await updateLocalTempleProfile(req.params.slug, { total_bookings: Number(profile.total_bookings || 0) + qty });
+    }
+
+    if (bookingPayload.phone) {
+      const to = normalizeTwilioTo(bookingPayload.phone);
+      if (to) {
+        twilioSendMessage({
+          to,
+          body: buildTempleBookingConfirmationText({ ...bookingPayload, total_amount: totalAmount }, profile),
+        }).catch((sendError) => console.warn('[divyadarshan] Temple booking message failed:', sendError?.message || sendError));
+      }
+    }
+
+    res.status(201).json({
+      ...data,
+      temple_address: [profile.address_line1, profile.address_line2, profile.city, profile.state, profile.pincode]
+        .filter(Boolean)
+        .join(', '),
+      unit_amount: unitAmount,
+      total_amount: totalAmount,
+      qr_code_url: buildQrCodeUrl(`ticket:${data.id}`),
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/booking/create', async (req, res) => {
+  return createMacroBooking(req, res);
+});
+
+app.post('/api/temple/:slug/prasadam/order', async (req, res) => {
+  try {
+    const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+    if (!profile) return res.status(statusCode).json({ error: accessError || 'Temple not found.' });
+    if (accessError) return res.status(statusCode).json({ error: 'TemplePendingApproval', status: profile.status, message: accessError });
+
+    const catalog = new Map((profile.prasadam_items || []).map((item) => [String(item.name || '').toLowerCase(), item]));
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (!items.length) return res.status(400).json({ error: 'At least one prasadam item is required.' });
+
+    const normalizedItems = items.map((item) => {
+      const qty = Math.max(1, Number(item.qty || 1));
+      const catalogItem = catalog.get(String(item.name || '').toLowerCase());
+      const price = Number(item.price ?? catalogItem?.price ?? 0);
+      return {
+        name: item.name,
+        qty,
+        price,
+        unit: item.unit || catalogItem?.unit || null,
+      };
+    });
+
+    const total = normalizedItems.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.qty || 0), 0);
+    const orderPayload = {
+        id: req.body?.id || `PRAS-${Date.now().toString(36).toUpperCase()}`,
+        temple_slug: req.params.slug,
+        items: normalizedItems,
+        total,
+        phone: req.body?.phone || null,
+        pickup_slot: req.body?.pickup_slot || null,
+        status: req.body?.status || 'pending',
+        created_at: new Date().toISOString(),
+      };
+    let data = null;
+    if (shouldUseSupabase()) {
+      try {
+        const response = await supabase
+          .from('prasadam_orders')
+          .insert(orderPayload)
+          .select('*')
+          .single();
+        if (response.error) throw response.error;
+        data = response.data;
+        await touchTempleUpdatedAt(req.params.slug);
+      } catch (error) {
+        console.warn('[divyadarshan] prasadam order fell back to local activity store:', error?.message || error);
+      }
+    }
+    if (!data) data = await appendLocalTempleActivity('orders', orderPayload);
+    res.status(201).json(data);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/temple/:slug/donation', async (req, res) => {
+  try {
+    const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+    if (!profile) return res.status(statusCode).json({ error: accessError || 'Temple not found.' });
+    if (accessError) return res.status(statusCode).json({ error: 'TemplePendingApproval', status: profile.status, message: accessError });
+
+    const amount = Number(req.body?.amount || 0);
+    if (!amount || amount <= 0) return res.status(400).json({ error: 'Donation amount must be greater than zero.' });
+
+    const cause = req.body?.cause || null;
+    const donationPayload = {
+        id: req.body?.id || `DON-${Date.now().toString(36).toUpperCase()}`,
+        temple_slug: req.params.slug,
+        donor_name: req.body?.donor_name || null,
+        amount,
+        cause,
+        payment_ref: req.body?.payment_ref || null,
+        created_at: new Date().toISOString(),
+      };
+    let data = null;
+    if (shouldUseSupabase()) {
+      try {
+        const response = await supabase
+          .from('temple_donations')
+          .insert(donationPayload)
+          .select('*')
+          .single();
+        if (response.error) throw response.error;
+        data = response.data;
+      } catch (error) {
+        console.warn('[divyadarshan] temple donation fell back to local activity store:', error?.message || error);
+      }
+    }
+    if (!data) data = await appendLocalTempleActivity('donations', donationPayload);
+
+    const updatedCauses = Array.isArray(profile.donation_causes)
+      ? profile.donation_causes.map((item) =>
+          item?.name === cause ? { ...item, raised: Number(item.raised || 0) + amount } : item
+        )
+      : [];
+
+    if (shouldUseSupabase() && data !== donationPayload) {
+      try {
+        await supabase
+          .from('temple_profiles')
+          .update({
+            total_donations: Number(profile.total_donations || 0) + amount,
+            donation_causes: updatedCauses,
+          })
+          .eq('slug', req.params.slug);
+        await touchTempleUpdatedAt(req.params.slug);
+      } catch (error) {
+        console.warn('[divyadarshan] temple donation counter update fell back to local store:', error?.message || error);
+        await updateLocalTempleProfile(req.params.slug, {
+          total_donations: Number(profile.total_donations || 0) + amount,
+          donation_causes: updatedCauses,
+        });
+      }
+    } else {
+      await updateLocalTempleProfile(req.params.slug, {
+        total_donations: Number(profile.total_donations || 0) + amount,
+        donation_causes: updatedCauses,
+      });
+    }
+    res.status(201).json(data);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.get('/api/temple-page/:slug', async (req, res) => {
   if (!requireSupabase(req, res)) return;
 
@@ -803,64 +3271,19 @@ app.get('/api/temple-page/:slug', async (req, res) => {
 app.get('/api/bookings', async (req, res) => {
   if (!requireSupabase(req, res)) return;
 
-  const { temple_key } = req.query;
+  const { temple_key, temple_slug, limit } = req.query;
   let query = supabase.from('bookings').select('*').order('created_at', { ascending: false });
   if (temple_key) query = query.eq('temple_key', temple_key);
+  if (temple_slug) query = query.eq('temple_slug', temple_slug);
+  const normalizedLimit = Number(limit || 0);
+  if (normalizedLimit > 0) query = query.limit(Math.min(normalizedLimit, 200));
 
   const { data, error } = await query;
   if (error) return res.status(500).json({ error: error.message });
   res.json({ bookings: data || [] });
 });
 
-app.post('/api/bookings', async (req, res) => {
-  if (!requireSupabase(req, res)) return;
-
-  const {
-    id,
-    temple_key,
-    temple_name,
-    visit_date,
-    slot,
-    qty,
-    phone,
-    ticket_type,
-    source,
-    status,
-  } = req.body || {};
-
-  if (!id || !temple_key || !temple_name || !qty) {
-    return res.status(400).json({ error: 'Missing required booking fields' });
-  }
-
-  const payload = {
-    id,
-    temple_key,
-    temple_name,
-    visit_date: visit_date || null,
-    slot: slot || null,
-    qty: Number(qty),
-    phone: phone || null,
-    ticket_type: ticket_type || null,
-    source: source || 'Online',
-    status: status || 'Pending',
-  };
-
-  const { data, error } = await supabase.from('bookings').insert(payload).select('*').single();
-  if (error) return res.status(500).json({ error: error.message });
-
-  // Best-effort WhatsApp/SMS confirmation (does not block booking success)
-  if (payload.phone) {
-    const to = normalizeTwilioTo(payload.phone);
-    if (to) {
-      const body = buildBookingConfirmationText(payload);
-      twilioSendMessage({ to, body })
-        .then(() => {})
-        .catch((e) => console.warn('[divyadarshan] Twilio send failed:', e?.message || e));
-    }
-  }
-
-  res.status(201).json(data);
-});
+app.post('/api/bookings', createMacroBooking);
 
 app.patch('/api/bookings/:id', async (req, res) => {
   if (!requireSupabase(req, res)) return;
@@ -878,6 +3301,7 @@ app.patch('/api/bookings/:id', async (req, res) => {
     .select('*')
     .single();
   if (error) return res.status(500).json({ error: error.message });
+  broadcastBookingEvent('updated', data);
   res.json(data);
 });
 
@@ -885,8 +3309,18 @@ app.delete('/api/bookings/:id', async (req, res) => {
   if (!requireSupabase(req, res)) return;
 
   const { id } = req.params;
+  const { data: existing } = await supabase.from('bookings').select('*').eq('id', id).maybeSingle();
   const { error } = await supabase.from('bookings').delete().eq('id', id);
   if (error) return res.status(500).json({ error: error.message });
+  if (existing?.ticket_inventory_id && Number(existing.qty || 0) > 0) {
+    try {
+      const restored = await releaseTicketInventory(existing.ticket_inventory_id, Number(existing.qty || 0));
+      broadcastTicketEvent('restored', restored);
+    } catch (restoreError) {
+      console.warn('[divyadarshan] unable to restore ticket seats on booking delete:', restoreError?.message || restoreError);
+    }
+  }
+  broadcastBookingEvent('deleted', existing || { id });
   res.json({ ok: true });
 });
 
@@ -1237,10 +3671,203 @@ Make the plan realistic with buffers. If you lack data, say so clearly.`;
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`[divyadarshan] running on http://127.0.0.1:${PORT}`);
-  console.log(
-    `[divyadarshan] UI: http://127.0.0.1:${PORT}/updated_dashboard_with_expanded_temples_and_feedback/code.html`
+app.get('/temple/:slug/admin/login', async (req, res) => {
+  if (shouldUseSupabase()) {
+    try {
+      const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+      if (!profile || accessError) {
+        return res.status(accessError ? statusCode : 404).send(`<html><body style="font-family:Inter,sans-serif;padding:40px;background:#f6f7fb;color:#1f2937"><h1>Temple Admin Unavailable</h1><p>${accessError || 'Temple not found.'}</p><p>The temple admin page is only available for published temples.</p></body></html>`);
+      }
+    } catch (error) {
+      return res.status(500).send(`<html><body style="font-family:Inter,sans-serif;padding:40px;background:#f6f7fb;color:#1f2937"><h1>Temple Admin Unavailable</h1><p>${error?.message || 'Unable to open temple admin right now.'}</p></body></html>`);
+    }
+  }
+
+  res.sendFile(
+    path.join(
+      __dirname,
+      'updated_dashboard_with_expanded_temples_and_feedback',
+      'temple-self-registration-platform',
+      'temple_admin_login.html'
+    )
   );
 });
 
+app.get('/temple/:slug/admin', async (req, res) => {
+  if (shouldUseSupabase()) {
+    try {
+      const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+      if (!profile || accessError) {
+        return res.status(accessError ? statusCode : 404).send(`<html><body style="font-family:Inter,sans-serif;padding:40px;background:#f6f7fb;color:#1f2937"><h1>Temple Admin Unavailable</h1><p>${accessError || 'Temple not found.'}</p><p>The temple admin page is only available for published temples.</p></body></html>`);
+      }
+    } catch (error) {
+      return res.status(500).send(`<html><body style="font-family:Inter,sans-serif;padding:40px;background:#f6f7fb;color:#1f2937"><h1>Temple Admin Unavailable</h1><p>${error?.message || 'Unable to open temple admin right now.'}</p></body></html>`);
+    }
+  }
+
+  res.sendFile(
+    path.join(
+      __dirname,
+      'updated_dashboard_with_expanded_temples_and_feedback',
+      'temple-self-registration-platform',
+      'temple_admin.html'
+    )
+  );
+});
+
+app.get('/temple/:slug/:page', async (req, res) => {
+  const reserved = new Set(['admin', 'api']);
+  if (reserved.has(String(req.params.page || '').toLowerCase())) return res.status(404).send('Not found');
+  if (shouldUseSupabase()) {
+    try {
+      const { profile, error: accessError, statusCode } = await fetchTemplePublicProfile(req.params.slug);
+      if (!profile) {
+        return res.status(statusCode).send(`<html><body style="font-family:Inter,sans-serif;padding:40px;background:#f6f7fb;color:#1f2937"><h1>Temple not found</h1><p>${accessError || 'This temple could not be found.'}</p></body></html>`);
+      }
+      if (accessError) {
+        return res.status(statusCode).send(`<html><body style="font-family:Inter,sans-serif;padding:40px;background:#f6f7fb;color:#1f2937"><h1>Temple Pending Approval</h1><p>${accessError}</p><p>Please return after the main admin approves this registration.</p></body></html>`);
+      }
+    } catch (error) {
+      return res.status(500).send(`<html><body style="font-family:Inter,sans-serif;padding:40px;background:#f6f7fb;color:#1f2937"><h1>Temple unavailable</h1><p>${error?.message || 'Unable to load this temple right now.'}</p></body></html>`);
+    }
+  }
+
+  res.sendFile(
+    path.join(
+      __dirname,
+      'updated_dashboard_with_expanded_temples_and_feedback',
+      'temple-self-registration-platform',
+      'microsite_shell.html'
+    )
+  );
+});
+
+app.get('/temple/:slug', async (req, res) => {
+  if (shouldUseSupabase()) {
+    try {
+      const tOut = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000));
+      const { profile, error: accessError, statusCode } = await Promise.race([
+        fetchTemplePublicProfile(req.params.slug),
+        tOut,
+      ]);
+      if (!profile) {
+        // Only block if we're sure the temple doesn't exist locally either
+        const localProfile = await fetchLocalTempleProfile(req.params.slug).catch(() => null);
+        if (!localProfile) {
+          return res.status(statusCode).send(`<html><body style="font-family:Inter,sans-serif;padding:40px;background:#f6f7fb;color:#1f2937"><h1>Temple not found</h1><p>${accessError || 'This temple could not be found.'}</p><a href="/">Back to home</a></body></html>`);
+        }
+      } else if (accessError && statusCode === 403) {
+        return res.status(statusCode).send(`<html><body style="font-family:Inter,sans-serif;padding:40px;background:#f6f7fb;color:#1f2937"><h1>Temple Pending Approval</h1><p>${accessError}</p><p>Please return after the main admin approves this registration.</p><a href="/">Back to home</a></body></html>`);
+      }
+    } catch (_err) {
+      // Supabase unavailable or timed out — serve shell anyway, client will hydrate from local API
+      console.warn('[divyadarshan] /temple/:slug Supabase check skipped, serving shell:', _err?.message);
+    }
+  }
+
+  if (req.query?.via === 'qr' && supabase) {
+    trackTempleQrScan(req, req.params.slug).catch((error) =>
+      console.warn('[divyadarshan] QR tracking failed:', error?.message || error)
+    );
+  }
+
+  res.sendFile(
+    path.join(
+      __dirname,
+      'updated_dashboard_with_expanded_temples_and_feedback',
+      'temple-self-registration-platform',
+      'microsite_shell.html'
+    )
+  );
+});
+
+
+app.get('/booking/:id', async (req, res) => {
+  try {
+    let data = null;
+    if (shouldUseSupabase()) {
+      try {
+        const response = await supabase.from('bookings').select('*').eq('id', req.params.id).maybeSingle();
+        if (response.error) throw response.error;
+        data = response.data;
+      } catch (error) {
+        console.warn('[divyadarshan] booking ticket lookup fell back to local activity store:', error?.message || error);
+      }
+    }
+    if (!data) {
+      const store = await readLocalTempleActivityStore();
+      data = (store.bookings || []).find((booking) => booking.id === req.params.id) || null;
+    }
+    if (!data) {
+      return res.status(404).send('<html><body style="font-family:Inter,sans-serif;padding:40px">Booking not found.</body></html>');
+    }
+
+    const profile = data.temple_slug ? await fetchTempleProfile(data.temple_slug).catch(() => null) : null;
+    const address = profile
+      ? [profile.address_line1, profile.address_line2, profile.city, profile.state, profile.pincode].filter(Boolean).join(', ')
+      : data.temple_name || 'Temple';
+
+    res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${data.temple_name || 'Temple'} Ticket ${data.id}</title>
+  <style>
+    body{font-family:Inter,system-ui,sans-serif;background:#f6f7fb;color:#1f2749;padding:24px}
+    .ticket{max-width:760px;margin:0 auto;background:#fff;border-radius:28px;padding:32px;box-shadow:0 12px 32px rgba(26,35,126,0.08)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:20px}
+    .card{background:#eef1fb;border-radius:20px;padding:16px}
+    .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:14px;text-decoration:none;font-weight:700}
+    .btn-primary{background:#4c56af;color:#fff}
+    .btn-soft{background:#eef1fb;color:#4c56af}
+    img{max-width:180px;border-radius:20px;background:#fff;padding:8px}
+  </style>
+</head>
+<body>
+  <div class="ticket">
+    <p style="text-transform:uppercase;letter-spacing:.18em;color:#4c56af;font-size:12px;font-weight:800">Temple Booking Ticket</p>
+    <h1 style="margin:10px 0 0;font-size:34px">${data.temple_name || 'Temple Visit'}</h1>
+    <p style="margin:10px 0 0;color:#66708f">${address}</p>
+    <div class="grid">
+      <div class="card"><strong>Booking Ref</strong><br/>${data.id}</div>
+      <div class="card"><strong>Date</strong><br/>${data.visit_date || '-'}</div>
+      <div class="card"><strong>Slot</strong><br/>${data.slot || '-'}</div>
+      <div class="card"><strong>Visitors</strong><br/>${data.qty || 1}</div>
+      <div class="card"><strong>Ticket Type</strong><br/>${data.ticket_type || '-'}</div>
+      <div class="card"><strong>Status</strong><br/>${data.status || '-'}</div>
+    </div>
+    <div style="margin-top:24px">
+      <img src="${buildQrCodeUrl(`ticket:${data.id}`)}" alt="Booking QR Code" />
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="window.print()">Download Ticket</button>
+      <a class="btn btn-soft" href="/updated_dashboard_with_expanded_temples_and_feedback/code.html">Back to Divya Darshan</a>
+    </div>
+  </div>
+</body>
+</html>`);
+  } catch (error) {
+    res.status(500).send(`<html><body style="font-family:Inter,sans-serif;padding:40px">Unable to load booking ticket: ${error?.message || 'Unknown error'}</body></html>`);
+  }
+});
+
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`[divyadarshan] running on http://127.0.0.1:${PORT}`);
+    console.log(
+      `[divyadarshan] UI: http://127.0.0.1:${PORT}/updated_dashboard_with_expanded_temples_and_feedback/code.html`
+    );
+  });
+}
+
+module.exports = {
+  app,
+  bookingControl,
+  buildTicketInventoryPayload,
+  buildTempleSlotsForDate,
+  createMacroBooking,
+  deriveTempleRegistrationSlug,
+  normalizeTicketStatus,
+};

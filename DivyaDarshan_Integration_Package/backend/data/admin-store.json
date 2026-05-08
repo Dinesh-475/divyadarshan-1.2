@@ -1,0 +1,209 @@
+{
+  "profiles": {
+    "tirupati": {
+      "name": "Tirupati Executive",
+      "age": 45,
+      "role": "Super Admin"
+    },
+    "manjunatha": {
+      "name": "Dharmasthala Executive",
+      "age": 52,
+      "role": "Chief Admin"
+    },
+    "krishna": {
+      "name": "Udupi Executive",
+      "age": 41,
+      "role": "Admin"
+    },
+    "kukke": {
+      "name": "Kukke Executive",
+      "age": 39,
+      "role": "Admin"
+    }
+  },
+  "bookings": [
+    {
+      "id": "DD-1029",
+      "temple_key": "tirupati",
+      "temple": "Tirupati Venkateswara Swamy",
+      "time": "Morning (06:00 - 12:00)",
+      "qty": 4,
+      "type": "Online",
+      "status": "Confirmed",
+      "created_at": "2026-05-05T12:28:32.971Z"
+    },
+    {
+      "id": "DD-1030",
+      "temple_key": "tirupati",
+      "temple": "Tirupati Venkateswara Swamy",
+      "time": "Afternoon (12:00 - 16:00)",
+      "qty": 2,
+      "type": "Offline",
+      "status": "Confirmed",
+      "created_at": "2026-05-05T12:28:32.971Z"
+    },
+    {
+      "id": "DD-1031",
+      "temple_key": "manjunatha",
+      "temple": "Dharmasthala Manjunatha",
+      "time": "Morning (06:00 - 12:00)",
+      "qty": 1,
+      "type": "Online",
+      "status": "Pending",
+      "created_at": "2026-05-05T12:28:32.971Z"
+    }
+  ],
+  "parking": {
+    "tirupati": {
+      "name": "Tirupati Balaji",
+      "zones": [
+        {
+          "name": "Main Gate East",
+          "capacity": 100,
+          "filled": 32,
+          "distance": "0.5km"
+        },
+        {
+          "name": "Hilltop North",
+          "capacity": 50,
+          "filled": 12,
+          "distance": "0.3km"
+        },
+        {
+          "name": "Basement P2",
+          "capacity": 200,
+          "filled": 198,
+          "distance": "0.8km"
+        },
+        {
+          "name": "VIP Annex",
+          "capacity": 30,
+          "filled": 25,
+          "distance": "0.1km"
+        }
+      ]
+    },
+    "manjunatha": {
+      "name": "Dharmasthala Manjunatha",
+      "zones": [
+        {
+          "name": "Netravathi River Bank",
+          "capacity": 150,
+          "filled": 90,
+          "distance": "1.2km"
+        },
+        {
+          "name": "Annapoorna Block",
+          "capacity": 80,
+          "filled": 75,
+          "distance": "0.2km"
+        },
+        {
+          "name": "South Gate Temp",
+          "capacity": 60,
+          "filled": 34,
+          "distance": "0.4km"
+        }
+      ]
+    },
+    "krishna": {
+      "name": "Udupi Krishna",
+      "zones": [
+        {
+          "name": "Car Street Left",
+          "capacity": 40,
+          "filled": 40,
+          "distance": "0.1km"
+        },
+        {
+          "name": "Rajangana Parking",
+          "capacity": 120,
+          "filled": 40,
+          "distance": "0.4km"
+        }
+      ]
+    },
+    "kukke": {
+      "name": "Kukke Subramanya",
+      "zones": [
+        {
+          "name": "Kumaradhara Snana Ghat",
+          "capacity": 200,
+          "filled": 50,
+          "distance": "1.5km"
+        },
+        {
+          "name": "Temple Front Avenue",
+          "capacity": 60,
+          "filled": 58,
+          "distance": "0.2km"
+        }
+      ]
+    }
+  },
+  "crowd": {
+    "tirupati": {
+      "crowd_level": "High",
+      "wait_minutes": 120,
+      "entry_per_hour": 40,
+      "last_updated": "2026-05-05T13:43:56.114Z"
+    },
+    "manjunatha": {
+      "crowd_level": "Low",
+      "wait_minutes": 20,
+      "entry_per_hour": 120,
+      "last_updated": "2026-05-05T12:28:32.971Z"
+    },
+    "krishna": {
+      "crowd_level": "Medium",
+      "wait_minutes": 35,
+      "entry_per_hour": 95,
+      "last_updated": "2026-05-05T12:28:32.971Z"
+    },
+    "kukke": {
+      "crowd_level": "High",
+      "wait_minutes": 75,
+      "entry_per_hour": 55,
+      "last_updated": "2026-05-05T12:28:32.971Z"
+    }
+  },
+  "notifications": [
+    {
+      "id": "NTF-1777998034632",
+      "type": "application",
+      "targetContext": "super_admin",
+      "msg": "New temple registration: temple by asd",
+      "ts": "2026-05-05T16:20:34.632Z",
+      "read": false
+    },
+    {
+      "id": "NTF-1777999898145",
+      "type": "application",
+      "targetContext": "super_admin",
+      "msg": "New temple registration: temple by dinesh",
+      "ts": "2026-05-05T16:51:38.145Z",
+      "read": false
+    }
+  ],
+  "applications": [
+    {
+      "id": "APP-1777999898054-BDZ3",
+      "temple_name": "temple",
+      "deity": null,
+      "state": "Karnataka",
+      "city": "Bengaluru",
+      "address": "21st A mian JC nagar kurubrahalli banglore 560086\n9th cross",
+      "lat": null,
+      "lon": null,
+      "daily_capacity": 10,
+      "darshan_types": null,
+      "admin_name": "dinesh",
+      "admin_email": "9538999839@fam",
+      "admin_phone": "+919538999829",
+      "description": null,
+      "documents_note": null,
+      "status": "pending",
+      "created_at": "2026-05-05T16:51:38.145Z"
+    }
+  ]
+}

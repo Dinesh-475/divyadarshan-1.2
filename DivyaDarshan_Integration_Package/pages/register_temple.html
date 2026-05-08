@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register Your Temple | Divya Darshan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "on-tertiary-container": "#455068",
+            "surface-tint": "#E65100",
+            "surface-container-highest": "#dde3e9",
+            "surface-container-low": "#f2f4f6",
+            "on-tertiary-fixed": "#333d55",
+            "error-dim": "#4f0116",
+            "inverse-surface": "#0c0e10",
+            "surface-bright": "#f9f9fb",
+            "surface-dim": "#d3dbe2",
+            "secondary-dim": "#535256",
+            "on-secondary-container": "#525155",
+            "inverse-on-surface": "#9c9d9f",
+            "error": "#9e3f4e",
+            "secondary": "#605e62",
+            "secondary-fixed-dim": "#d6d3d8",
+            "background": "#f9f9fb",
+            "surface": "#f9f9fb",
+            "on-background": "#2d3338",
+            "on-error": "#fff7f7",
+            "outline-variant": "#acb3b8",
+            "on-secondary": "#fbf8fc",
+            "primary-dim": "#BF360C",
+            "primary": "#E65100",
+            "secondary-container": "#e4e1e6",
+            "tertiary-fixed": "#d5dffd",
+            "primary-fixed-dim": "#FFCCBC",
+            "on-error-container": "#782232",
+            "tertiary": "#545f78",
+            "inverse-primary": "#FFAB91",
+            "on-tertiary": "#f9f8ff",
+            "error-container": "#ff8b9a",
+            "on-surface": "#2d3338",
+            "secondary-fixed": "#e4e1e6",
+            "on-primary-container": "#4E1A00",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed-variant": "#BF360C",
+            "on-primary-fixed": "#3E1900",
+            "tertiary-dim": "#49536b",
+            "on-tertiary-fixed-variant": "#4f5a72",
+            "primary-container": "#FFF3E0",
+            "surface-variant": "#dde3e9",
+            "tertiary-fixed-dim": "#c7d1ee",
+            "on-secondary-fixed": "#3f3f43",
+            "on-surface-variant": "#596065",
+            "surface-container": "#ebeef2",
+            "outline": "#757c81",
+            "surface-container-high": "#e4e9ee",
+            "primary-fixed": "#FFF3E0",
+            "on-primary": "#ffffff",
+            "tertiary-container": "#d5dffd",
+            "on-secondary-fixed-variant": "#5c5b5f",
+            "brand-violet": "#7B5EA7",
+            "brand-emerald": "#10B981",
+            "brand-blue": "#3B82F6",
+            "surface-low": "#f2f4f6",
+            "surface-card": "#ffffff",
+            "ink": "#2d3338",
+            "muted": "#596065"
+          },
+          borderRadius: {
+            DEFAULT: "0.75rem",
+            lg: "1rem",
+            xl: "1.25rem",
+            full: "9999px"
+          },
+          fontFamily: {
+            headline: ["Manrope"],
+            body: ["Inter"],
+            label: ["Inter"]
+          },
+          boxShadow: {
+            divine: "0px 12px 32px rgba(230,81,0,0.06)"
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --primary: #E65100;
+      --primary-dim: #BF360C;
+      --secondary: #F59E0B;
+      --accent: #10B981;
+      --surface: #f9f9fb;
+      --ink: #2d3338;
+      --muted: #596065;
+      --surface-low: #f2f4f6;
+      --surface-card: rgba(255,255,255,0.94);
+      --brand-violet: #7B5EA7;
+      --brand-blue: #3B82F6;
+    }
+    body {
+      font-family: "Inter", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(230,81,0,0.14), transparent 32%),
+        radial-gradient(circle at top right, rgba(245,158,11,0.14), transparent 26%),
+        linear-gradient(180deg, #f9f9fb 0%, #f2f4f6 100%);
+      color: var(--ink);
+    }
+    h1, h2, h3, h4 {
+      font-family: "Manrope", sans-serif;
+    }
+    .glass-nav {
+      background: rgba(255,255,255,0.8);
+      backdrop-filter: blur(24px);
+    }
+    .wizard-card {
+      background: var(--surface-card);
+      backdrop-filter: blur(18px);
+      box-shadow: 0px 12px 32px rgba(230,81,0,0.06);
+    }
+    .step-panel {
+      display: none;
+    }
+    .step-panel.active {
+      display: block;
+      animation: stepIn 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .step-pill {
+      transition: all 180ms ease;
+    }
+    .step-pill.active {
+      background: rgba(230,81,0,0.14);
+      color: var(--primary);
+      min-width: 24px;
+    }
+    .step-pill.done {
+      background: rgba(230,81,0,0.12);
+      color: var(--primary);
+    }
+    .field {
+      width: 100%;
+      border: 0;
+      border-radius: 0.75rem;
+      background: var(--surface-low);
+      padding: 0.9rem 1rem;
+      color: var(--ink);
+      outline: none;
+      box-shadow: inset 0 0 0 1px transparent;
+      transition: all 0.15s ease;
+    }
+    input[type="time"].field {
+      padding: 0.9rem 0.5rem;
+    }
+    .field:focus {
+      box-shadow: 0 0 0 4px rgba(230,81,0,0.12);
+    }
+    .toggle-card.active,
+    .choice-card.active {
+      background: #FFF3E0;
+      color: var(--primary);
+      transform: translateY(-2px);
+      box-shadow: 0px 12px 32px rgba(230,81,0,0.08);
+    }
+    .preview-hero {
+      background: linear-gradient(135deg, rgba(230,81,0,0.94), rgba(245,158,11,0.88));
+    }
+    .toast {
+      animation: toastIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #ebeef2 25%, #f2f4f6 50%, #ebeef2 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+    #map {
+      min-height: 340px;
+    }
+    .brand-logo {
+      transition: transform 0.2s ease;
+    }
+    .brand-logo:hover {
+      transform: scale(1.05);
+    }
+    .wizard-shell {
+      position: relative;
+      overflow: hidden;
+    }
+    .wizard-shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at top right, rgba(230,81,0,0.08), transparent 26%),
+        radial-gradient(circle at bottom left, rgba(245,158,11,0.08), transparent 22%);
+      pointer-events: none;
+    }
+    .btn-primary-action {
+      background: linear-gradient(135deg, var(--primary), #FF8F00);
+      color: white;
+      box-shadow: 0px 12px 32px rgba(230,81,0,0.18);
+    }
+    .btn-primary-action:hover {
+      filter: brightness(1.02);
+      box-shadow: 0px 16px 36px rgba(230,81,0,0.22);
+    }
+    .btn-back-action {
+      background: #e4e9ee;
+      color: var(--ink);
+    }
+    .btn-draft-action {
+      background: #EDE7F6;
+      color: var(--brand-violet);
+    }
+    .btn-location-action {
+      background: var(--brand-blue);
+      color: white;
+    }
+    .btn-download-action {
+      background: var(--accent);
+      color: white;
+    }
+    .btn-copy-action {
+      background: var(--surface-low);
+      color: var(--ink);
+    }
+    .action-btn {
+      border-radius: 0.95rem;
+      font-weight: 800;
+      transition: all 0.2s ease;
+      box-shadow: 0 8px 20px rgba(15,23,42,0.06);
+    }
+    .action-btn:active {
+      transform: scale(0.95);
+    }
+    .action-btn:hover {
+      transform: translateY(-1px);
+    }
+    .choice-card:hover,
+    .toggle-card:hover {
+      transform: translateY(-2px);
+    }
+    .swatch-button:hover {
+      transform: scale(1.15);
+    }
+    .wizard-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: #ebeef2;
+      transition: all 0.3s ease;
+    }
+    .wizard-dot.active {
+      width: 24px;
+      background: var(--primary);
+    }
+    .wizard-dot.done {
+      background: var(--primary);
+    }
+    .success-confetti {
+      position: absolute;
+      top: -20px;
+      width: 10px;
+      height: 18px;
+      border-radius: 2px;
+      animation: confettiFall 1.9s linear forwards;
+      opacity: 0.92;
+    }
+    .qr-pop {
+      animation: qrPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    .review-skeleton {
+      min-height: 360px;
+    }
+    .mobile-bottom-bar {
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(24px);
+      box-shadow: 0px -12px 32px rgba(230,81,0,0.06);
+    }
+    @keyframes shimmer {
+      from { background-position: 200% 0; }
+      to { background-position: -200% 0; }
+    }
+    @keyframes stepIn {
+      0% { opacity: 0; transform: translateY(18px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(120%); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+      10% { opacity: 1; }
+      100% { transform: translateY(260px) rotate(420deg); opacity: 0; }
+    }
+    @keyframes qrPop {
+      0% { transform: scale(0.6) rotate(-6deg); opacity: 0; }
+      60% { transform: scale(1.06) rotate(1deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0px 12px 32px rgba(230,81,0,0.18); }
+      50% { box-shadow: 0px 16px 44px rgba(230,81,0,0.28); }
+    }
+    .pulse-submit {
+      animation: pulseGlow 2.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-surface text-on-surface">
+  <header class="glass-nav sticky top-0 z-40 shadow-divine">
+    <div class="flex justify-between items-center w-full px-4 md:px-8 py-4 max-w-7xl mx-auto gap-4">
+      <div class="flex items-center gap-3">
+        <img src="/assets/news/logo.png" alt="Divya Darshan Logo" class="brand-logo h-14 w-auto object-contain" />
+        <div>
+          <p class="font-manrope text-xl font-extrabold text-primary leading-tight">Divya Darshan</p>
+          <p class="text-xs text-slate-400">Temple Self-Registration</p>
+        </div>
+      </div>
+      <div class="hidden md:flex items-center gap-3">
+        <a href="/updated_dashboard_with_expanded_temples_and_feedback/code.html" class="action-btn btn-back-action px-4 py-3 text-sm">Back to Main Site</a>
+        <button id="saveDraftBtn" type="button" class="action-btn btn-draft-action px-4 py-3 text-sm">Save Draft</button>
+      </div>
+    </div>
+  </header>
+
+  <aside class="hidden lg:flex flex-col h-screen w-72 fixed left-0 top-0 z-30 bg-white shadow-xl pt-24 px-5 pb-6">
+    <div class="mb-8 rounded-[28px] bg-primary-container p-5">
+      <div class="flex items-center gap-4">
+        <img src="/assets/news/logo.png" alt="Divya Darshan Logo" class="h-16 w-auto object-contain" />
+        <div>
+          <p class="font-manrope text-lg font-extrabold text-primary leading-tight">Register Your Temple</p>
+          <p class="text-xs text-on-surface-variant mt-1">A guided 20-step onboarding flow</p>
+        </div>
+      </div>
+    </div>
+    <div class="rounded-[28px] bg-surface-container-low p-5">
+      <p class="text-xs uppercase tracking-[0.28em] font-black text-primary mb-4">Journey</p>
+      <div class="space-y-3 text-sm">
+        <div class="rounded-[18px] bg-white px-4 py-3 font-semibold text-on-surface">Identity and access</div>
+        <div class="rounded-[18px] bg-white px-4 py-3 font-semibold text-on-surface">Location and timings</div>
+        <div class="rounded-[18px] bg-white px-4 py-3 font-semibold text-on-surface">Facilities and features</div>
+        <div class="rounded-[18px] bg-white px-4 py-3 font-semibold text-on-surface">Review, QR, and launch</div>
+      </div>
+    </div>
+    <div class="mt-6 rounded-[28px] bg-white shadow-divine p-5">
+      <p class="text-xs uppercase tracking-[0.28em] font-black text-primary mb-3">Brand Promise</p>
+      <p class="text-sm text-on-surface-variant leading-7">This page uses the same Divine Clarity language as the main site, with stronger onboarding cues, real backend integration, and an instant QR launch moment.</p>
+    </div>
+    <div class="mt-auto rounded-[28px] bg-gradient-to-br from-primary to-amber-500 p-5 text-white">
+      <p class="text-xs uppercase tracking-[0.28em] font-black text-white/70">Temple Launch Kit</p>
+      <div class="mt-4 flex items-center gap-3">
+        <img src="/assets/news/logo.png" alt="Divya Darshan Logo" class="h-10 w-auto object-contain" />
+        <p class="text-sm leading-6 text-white/85">Microsite, admin login, QR code, bookings, donations, and prasadam modules in one guided flow.</p>
+      </div>
+    </div>
+  </aside>
+
+  <main class="lg:ml-72 min-h-screen">
+    <div class="max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-8 pb-28">
+      <div class="wizard-card rounded-[32px] p-5 md:p-6 mb-6">
+        <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-5">
+          <div>
+            <a href="/updated_dashboard_with_expanded_temples_and_feedback/code.html" class="md:hidden inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary-dim">
+              <span class="material-symbols-outlined text-base">arrow_back</span>
+              Back to Divya Darshan
+            </a>
+            <p class="text-xs uppercase tracking-[0.28em] font-black text-primary mt-1">Temple Microsite Platform</p>
+            <h1 class="text-3xl md:text-4xl font-extrabold mt-3">Register your temple with a premium guided launch flow</h1>
+            <p class="text-sm text-on-surface-variant mt-3 max-w-3xl">Fill the details once, publish the microsite instantly, and receive a functional QR code for the temple admin and registered team.</p>
+          </div>
+          <div class="hidden md:flex items-center gap-3">
+            <a href="/updated_dashboard_with_expanded_temples_and_feedback/code.html" class="action-btn btn-back-action px-4 py-3 text-sm">Previous</a>
+            <button type="button" class="action-btn btn-draft-action px-4 py-3 text-sm" onclick="saveDraft()">Save Draft</button>
+          </div>
+        </div>
+        <div class="grid gap-3 mt-6">
+          <div class="flex items-center justify-between text-sm font-semibold text-on-surface-variant">
+            <span id="progressLabel">Step 1 of 20</span>
+            <span id="progressPercent">5%</span>
+          </div>
+          <div class="h-3 rounded-full bg-surface-container overflow-hidden">
+            <div id="progressFill" class="h-full rounded-full transition-all duration-500" style="width: 5%; background: linear-gradient(90deg, var(--primary), #F59E0B);"></div>
+          </div>
+          <div id="stepDots" class="flex items-center gap-2 overflow-x-auto"></div>
+          <div id="stepBreadcrumbs" class="flex gap-2 overflow-x-auto pb-1"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
+      <section class="wizard-card wizard-shell rounded-[32px] p-4 md:p-8">
+        <div id="wizardSteps" class="space-y-6">
+          <div id="step-1" class="step-panel active">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 1</p>
+              <h2 class="text-3xl font-extrabold mt-2">Welcome and Temple Identity</h2>
+              <p class="text-muted mt-2">Start with the public name and the URL slug that will power the microsite.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Temple Name</span>
+                <input class="field" data-field="temple_name" placeholder="e.g. Shirdi Sai Mandir" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Temple Type</span>
+                <select class="field" data-field="temple_type">
+                  <option value="">Select type</option>
+                  <option>Shaiva</option>
+                  <option>Vaishnava</option>
+                  <option>Shakta</option>
+                  <option>Jain</option>
+                  <option>Buddhist</option>
+                  <option>Other</option>
+                </select>
+              </label>
+              <label class="grid gap-2 md:col-span-2">
+                <span class="text-sm font-semibold">Temple Slug</span>
+                <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3">
+                  <input class="field" data-field="slug" id="slugInput" placeholder="shirdi-sai-mandir" />
+                  <div class="rounded-xl bg-surface-low px-4 py-3 text-sm font-semibold text-muted flex items-center">/temple/<span id="slugPreview" class="ml-1 text-primary">your-slug</span></div>
+                </div>
+                <div class="flex items-center justify-between gap-4 text-sm">
+                  <p id="slugStatus" class="text-muted">We’ll check availability as you type.</p>
+                  <button id="checkSlugBtn" type="button" class="font-semibold text-primary">Check now</button>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div id="step-2" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 2</p>
+              <h2 class="text-3xl font-extrabold mt-2">Deity and Heritage</h2>
+              <p class="text-muted mt-2">Capture the spiritual identity, trust, and a crisp public-facing tagline.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Deity Name</span>
+                <input class="field" data-field="deity_name" placeholder="Sri Sai Baba" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Established Year</span>
+                <input class="field" data-field="established_year" type="number" min="1000" max="2099" placeholder="1988" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Trust Name</span>
+                <input class="field" data-field="trust_name" placeholder="Temple trust / committee" />
+              </label>
+              <label class="grid gap-2 md:col-span-2">
+                <span class="text-sm font-semibold">Tagline</span>
+                <textarea class="field min-h-[120px]" data-field="tagline" placeholder="A short line for the hero section and temple cards."></textarea>
+              </label>
+            </div>
+          </div>
+
+          <div id="step-3" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 3</p>
+              <h2 class="text-3xl font-extrabold mt-2">Location and Address</h2>
+              <p class="text-muted mt-2">This powers search, the temple card, ticket confirmations, and the directions section.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="grid gap-2 md:col-span-2">
+                <span class="text-sm font-semibold">Address Line 1</span>
+                <input class="field" data-field="address_line1" placeholder="Main street / temple campus" />
+              </label>
+              <label class="grid gap-2 md:col-span-2">
+                <span class="text-sm font-semibold">Address Line 2</span>
+                <input class="field" data-field="address_line2" placeholder="Landmark / locality" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">City</span>
+                <input class="field" data-field="city" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">State</span>
+                <input class="field" data-field="state" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Pincode</span>
+                <input class="field" data-field="pincode" inputmode="numeric" placeholder="6 digits" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Country</span>
+                <input class="field" data-field="country" value="India" />
+              </label>
+            </div>
+          </div>
+
+          <div id="step-4" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 4</p>
+              <h2 class="text-3xl font-extrabold mt-2">Drop the Temple Pin</h2>
+              <p class="text-muted mt-2">Click or drag the marker to the exact temple entrance. These coordinates power route planning and QR visitors.</p>
+            </div>
+            <div class="grid grid-cols-1 gap-4">
+              <div class="flex flex-wrap gap-3">
+                <button id="detectLocationBtn" type="button" class="action-btn btn-location-action px-4 py-3 text-sm flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[18px]">my_location</span>
+                  Detect Location
+                </button>
+                <p class="text-sm text-on-surface-variant flex items-center">You can still click anywhere on the map if GPS is not precise.</p>
+              </div>
+              <div id="map" class="rounded-[24px] overflow-hidden shadow-divine bg-surface-low"></div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label class="grid gap-2">
+                  <span class="text-sm font-semibold">Latitude</span>
+                  <input id="latitudeInput" class="field" data-field="latitude" readonly />
+                </label>
+                <label class="grid gap-2">
+                  <span class="text-sm font-semibold">Longitude</span>
+                  <input id="longitudeInput" class="field" data-field="longitude" readonly />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div id="step-5" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 5</p>
+              <h2 class="text-3xl font-extrabold mt-2">How to Reach</h2>
+              <p class="text-muted mt-2">Help pilgrims plan transport before they arrive.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Nearest Railway Station</span>
+                <input class="field" data-field="nearest_railway" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Nearest Airport</span>
+                <input class="field" data-field="nearest_airport" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Nearest Bus Stop</span>
+                <input class="field" data-field="nearest_bus_stop" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Google Maps URL</span>
+                <input class="field" data-field="google_maps_url" placeholder="https://maps.google.com/..." />
+              </label>
+            </div>
+          </div>
+
+          <div id="step-6" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 6</p>
+              <h2 class="text-3xl font-extrabold mt-2">Contact and Admin Credentials</h2>
+              <p class="text-muted mt-2">These credentials will be used for temple admin login and operational notifications.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Admin Email</span>
+                <input class="field" data-field="admin_email" type="email" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Admin Phone</span>
+                <input class="field" data-field="admin_phone" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Admin Password</span>
+                <input class="field" id="adminPassword" type="password" placeholder="Minimum 8 characters" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Confirm Password</span>
+                <input class="field" id="adminPasswordConfirm" type="password" />
+              </label>
+              <label class="grid gap-2 md:col-span-2">
+                <span class="text-sm font-semibold">Website URL</span>
+                <input class="field" data-field="website_url" placeholder="https://yourtemple.org" />
+              </label>
+            </div>
+          </div>
+
+          <div id="step-7" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 7</p>
+              <h2 class="text-3xl font-extrabold mt-2">Social Media</h2>
+              <p class="text-muted mt-2">These links appear in the contact tab and help pilgrims follow temple updates.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Facebook</span>
+                <input class="field" data-field="social_facebook" placeholder="URL or handle" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Instagram</span>
+                <input class="field" data-field="social_instagram" placeholder="URL or handle" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">YouTube</span>
+                <input class="field" data-field="social_youtube" placeholder="URL or channel" />
+              </label>
+            </div>
+          </div>
+
+          <div id="step-8" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 8</p>
+              <h2 class="text-3xl font-extrabold mt-2">Branding and Colours</h2>
+              <p class="text-muted mt-2">Use the temple’s own palette. The preview card updates live as you choose.</p>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <label class="grid gap-2">
+                  <span class="text-sm font-semibold">Primary Colour</span>
+                  <input class="field h-14 p-2" data-field="primary_color" type="color" value="#4c56af" />
+                </label>
+                <label class="grid gap-2">
+                  <span class="text-sm font-semibold">Secondary Colour</span>
+                  <input class="field h-14 p-2" data-field="secondary_color" type="color" value="#f5a623" />
+                </label>
+                <label class="grid gap-2">
+                  <span class="text-sm font-semibold">Accent Colour</span>
+                  <input class="field h-14 p-2" data-field="accent_color" type="color" value="#2ecc71" />
+                </label>
+              </div>
+              <div class="rounded-[28px] p-5 shadow-divine text-white" id="brandPreviewCard">
+                <p class="text-xs uppercase tracking-[0.28em] text-white/80 font-bold">Temple Card Preview</p>
+                <div class="mt-6 rounded-[24px] bg-white/12 p-5 backdrop-blur-md">
+                  <div class="w-16 h-16 rounded-2xl bg-white/20 mb-4 flex items-center justify-center overflow-hidden">
+                    <img src="/assets/news/logo.png" alt="Divya Darshan Logo" class="h-12 w-auto object-contain" />
+                  </div>
+                  <h3 id="brandTempleName" class="text-2xl font-extrabold">Temple Name</h3>
+                  <p id="brandTagline" class="text-sm text-white/82 mt-2">Your temple tagline appears here.</p>
+                  <div class="mt-5 flex flex-wrap gap-2">
+                    <span class="rounded-full px-3 py-2 text-xs font-bold bg-white/18">Darshan</span>
+                    <span class="rounded-full px-3 py-2 text-xs font-bold bg-white/18" id="brandSecondaryChip">Festival</span>
+                    <span class="rounded-full px-3 py-2 text-xs font-bold bg-white/18" id="brandAccentChip">Donations</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="step-9" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 9</p>
+              <h2 class="text-3xl font-extrabold mt-2">Logo and Images</h2>
+              <p class="text-muted mt-2">Upload a square logo, a wide hero image, and a gallery of up to 10 images. These are stored as temple assets in your profile.</p>
+            </div>
+            <div class="grid gap-6">
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="rounded-[24px] bg-surface-low p-5">
+                  <label class="grid gap-3">
+                    <span class="text-sm font-semibold">Temple Logo</span>
+                    <input id="logoUpload" type="file" accept="image/png,image/jpeg,image/webp" class="field file:mr-4 file:rounded-xl file:border-0 file:bg-primary file:px-4 file:py-2 file:text-white" />
+                  </label>
+                  <div id="logoPreview" class="mt-4 h-32 rounded-[20px] bg-white flex items-center justify-center text-muted">
+                    <img src="/assets/news/logo.png" alt="Divya Darshan Logo" class="h-16 w-auto object-contain opacity-80" />
+                  </div>
+                </div>
+                <div class="rounded-[24px] bg-surface-low p-5">
+                  <label class="grid gap-3">
+                    <span class="text-sm font-semibold">Hero Image</span>
+                    <input id="heroUpload" type="file" accept="image/png,image/jpeg,image/webp" class="field file:mr-4 file:rounded-xl file:border-0 file:bg-primary file:px-4 file:py-2 file:text-white" />
+                  </label>
+                  <div id="heroPreview" class="mt-4 h-32 rounded-[20px] bg-white flex items-center justify-center text-muted">
+                    <img src="/assets/news/logo.png" alt="Divya Darshan Logo" class="h-16 w-auto object-contain opacity-70" />
+                  </div>
+                </div>
+              </div>
+              <div class="rounded-[24px] bg-surface-low p-5">
+                <label class="grid gap-3">
+                  <span class="text-sm font-semibold">Gallery Images</span>
+                  <input id="galleryUpload" type="file" accept="image/png,image/jpeg,image/webp" multiple class="field file:mr-4 file:rounded-xl file:border-0 file:bg-primary file:px-4 file:py-2 file:text-white" />
+                </label>
+                <div id="galleryPreview" class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="step-10" class="step-panel">
+            <div class="mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div>
+                <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 10</p>
+                <h2 class="text-3xl font-extrabold mt-2">Darshan Timings</h2>
+                <p class="text-muted mt-2">Configure the weekly schedule, plus up to three named sessions for each day.</p>
+              </div>
+              <button id="copyTimingsBtn" type="button" class="action-btn btn-copy-action px-4 py-3 text-sm flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">content_copy</span>
+                Copy Monday to All Days
+              </button>
+            </div>
+            <div id="timingsGrid" class="grid gap-4"></div>
+          </div>
+
+          <div id="step-11" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 11</p>
+              <h2 class="text-3xl font-extrabold mt-2">Entry Fees and Dress Code</h2>
+              <p class="text-muted mt-2">These values feed the booking flow, confirmations, and temple cards.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">General Entry Fee</span>
+                <input class="field" data-field="entry_fee_general" type="number" min="0" step="0.01" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">VIP Entry Fee</span>
+                <input class="field" data-field="entry_fee_vip" type="number" min="0" step="0.01" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Child Entry Fee</span>
+                <input class="field" data-field="entry_fee_child" type="number" min="0" step="0.01" />
+              </label>
+              <label class="grid gap-2 md:col-span-3">
+                <span class="text-sm font-semibold">Dress Code</span>
+                <textarea class="field min-h-[120px]" data-field="dress_code" placeholder="Traditional dress guidance, prohibited items, etc."></textarea>
+              </label>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6" id="entryToggles"></div>
+          </div>
+
+          <div id="step-12" class="step-panel">
+            <div class="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 12</p>
+                <h2 class="text-3xl font-extrabold mt-2">Sevas and Pujas</h2>
+                <p class="text-muted mt-2">Add all sevas that can appear on the microsite and admin dashboard.</p>
+              </div>
+              <button id="addSevaBtn" type="button" class="rounded-xl bg-primary text-white px-4 py-3 text-sm font-semibold">Add Seva</button>
+            </div>
+            <div class="mb-4 flex items-center gap-3 rounded-[22px] bg-surface-low p-4">
+              <input id="skipSevasToggle" type="checkbox" class="rounded text-primary focus:ring-primary" />
+              <label for="skipSevasToggle" class="text-sm font-semibold">Skip for now. We will launch without a seva catalogue.</label>
+            </div>
+            <div id="sevasList" class="grid gap-4"></div>
+          </div>
+
+          <div id="step-13" class="step-panel">
+            <div class="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 13</p>
+                <h2 class="text-3xl font-extrabold mt-2">Prasadam Counter</h2>
+                <p class="text-muted mt-2">Set counter availability, online ordering, and the prasadam catalogue.</p>
+              </div>
+              <button id="addPrasadamBtn" type="button" class="rounded-xl bg-primary text-white px-4 py-3 text-sm font-semibold">Add Item</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6" id="prasadamToggles"></div>
+            <div id="prasadamList" class="grid gap-4"></div>
+          </div>
+
+          <div id="step-14" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 14</p>
+              <h2 class="text-3xl font-extrabold mt-2">Facilities and Services</h2>
+              <p class="text-muted mt-2">Choose what’s available at the campus and add supporting operational details.</p>
+            </div>
+            <div id="facilitiesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          </div>
+
+          <div id="step-15" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 15</p>
+              <h2 class="text-3xl font-extrabold mt-2">Features to Enable</h2>
+              <p class="text-muted mt-2">Turn on only the modules your temple wants to go live with right now.</p>
+            </div>
+            <div id="featuresGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+          </div>
+
+          <div id="step-16" class="step-panel">
+            <div class="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 16</p>
+                <h2 class="text-3xl font-extrabold mt-2">Donation Setup</h2>
+                <p class="text-muted mt-2">Provide payment details and optional fundraising causes for the microsite donation tab.</p>
+              </div>
+              <button id="addCauseBtn" type="button" class="rounded-xl bg-primary text-white px-4 py-3 text-sm font-semibold">Add Cause</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Enable Donations</span>
+                <select class="field" data-field="donation_enabled">
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">UPI ID</span>
+                <input class="field" data-field="donation_upi_id" placeholder="temple@upi" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Bank Name</span>
+                <input class="field" data-field="donation_bank_name" />
+              </label>
+              <label class="grid gap-2">
+                <span class="text-sm font-semibold">Account Number</span>
+                <input class="field" data-field="donation_account_no" />
+              </label>
+              <label class="grid gap-2 md:col-span-2">
+                <span class="text-sm font-semibold">IFSC</span>
+                <input class="field" data-field="donation_ifsc" />
+              </label>
+            </div>
+            <div id="causesList" class="grid gap-4 mt-6"></div>
+          </div>
+
+          <div id="step-17" class="step-panel">
+            <div class="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 17</p>
+                <h2 class="text-3xl font-extrabold mt-2">Events Calendar</h2>
+                <p class="text-muted mt-2">Upcoming festivals and events appear on the home page card and microsite event feed.</p>
+              </div>
+              <button id="addEventBtn" type="button" class="rounded-xl bg-primary text-white px-4 py-3 text-sm font-semibold">Add Event</button>
+            </div>
+            <div id="eventsList" class="grid gap-4"></div>
+          </div>
+
+          <div id="step-18" class="step-panel">
+            <div class="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 18</p>
+                <h2 class="text-3xl font-extrabold mt-2">Frequently Asked Questions</h2>
+                <p class="text-muted mt-2">We’ve pre-seeded five common temple FAQs. Edit them or add more.</p>
+              </div>
+              <button id="addFaqBtn" type="button" class="rounded-xl bg-primary text-white px-4 py-3 text-sm font-semibold">Add FAQ</button>
+            </div>
+            <div id="faqsList" class="grid gap-4"></div>
+          </div>
+
+          <div id="step-19" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 19</p>
+              <h2 class="text-3xl font-extrabold mt-2">Review and Preview</h2>
+              <p class="text-muted mt-2">Double-check your details and see how the microsite card will look once published.</p>
+            </div>
+            <div id="reviewLoadingState" class="hidden review-skeleton rounded-[28px] bg-surface-low p-5">
+              <div class="skeleton h-10 rounded-full w-1/3"></div>
+              <div class="skeleton h-28 rounded-[24px] mt-4"></div>
+              <div class="grid md:grid-cols-2 gap-4 mt-4">
+                <div class="skeleton h-32 rounded-[24px]"></div>
+                <div class="skeleton h-32 rounded-[24px]"></div>
+              </div>
+            </div>
+            <div id="reviewSummary" class="grid gap-5"></div>
+          </div>
+
+          <div id="step-20" class="step-panel">
+            <div class="mb-6">
+              <p class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Step 20</p>
+              <h2 class="text-3xl font-extrabold mt-2">Submit and Launch</h2>
+              <p class="text-muted mt-2">When you launch, we’ll create the temple profile, generate the QR code, and publish the microsite.</p>
+            </div>
+            <div class="rounded-[28px] bg-surface-low p-6 md:p-8">
+              <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                  <h3 class="text-2xl font-extrabold">Ready to go live</h3>
+                  <p class="text-muted mt-2">The temple will be registered, listed on the main site, and accessible through its microsite URL.</p>
+                </div>
+                <button id="submitTempleBtn" type="button" class="action-btn btn-primary-action pulse-submit px-5 py-4 text-sm">
+                  Launch Temple Microsite
+                </button>
+              </div>
+              <div id="submitState" class="hidden mt-6 rounded-2xl bg-white p-4 text-sm font-medium text-muted">Submitting temple profile...</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="successScreen" class="hidden">
+          <div class="relative rounded-[32px] bg-white p-6 md:p-10 shadow-divine overflow-hidden">
+            <div id="successConfetti" class="absolute inset-0 pointer-events-none"></div>
+            <div class="flex items-center gap-3 text-accent font-bold text-sm uppercase tracking-[0.28em]">
+              <span class="material-symbols-outlined">verified</span>
+              Temple launched
+            </div>
+            <h2 class="text-4xl font-extrabold mt-4">Your temple microsite is live</h2>
+            <p class="text-muted mt-3 max-w-2xl">Share the microsite, download the QR code, and use the temple admin panel to manage bookings, donations, prasadam orders, and content updates.</p>
+            <div id="successSkeleton" class="hidden mt-6 review-skeleton rounded-[28px] bg-surface-low p-5">
+              <div class="skeleton h-12 rounded-full w-1/2"></div>
+              <div class="grid lg:grid-cols-[240px_1fr] gap-6 mt-5">
+                <div class="skeleton h-64 rounded-[24px]"></div>
+                <div class="grid gap-4">
+                  <div class="skeleton h-24 rounded-[24px]"></div>
+                  <div class="skeleton h-24 rounded-[24px]"></div>
+                  <div class="skeleton h-24 rounded-[24px]"></div>
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-8 mt-8">
+              <div class="rounded-[28px] bg-surface-low p-5 text-center relative">
+                <div class="relative">
+                  <img id="successQr" src="" alt="Temple QR Code" class="w-full rounded-[24px] bg-white p-3 shadow-divine qr-pop" />
+                  <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div class="w-16 h-16 rounded-[20px] bg-white shadow-divine flex items-center justify-center p-2">
+                      <img src="/assets/news/logo.png" alt="Divya Darshan Logo" class="h-10 w-auto object-contain" />
+                    </div>
+                  </div>
+                </div>
+                <button id="downloadQrBtn" type="button" class="action-btn btn-download-action mt-4 w-full px-4 py-3 text-sm">Download QR</button>
+              </div>
+              <div class="grid gap-4">
+                <div class="rounded-[24px] bg-surface-low p-5">
+                  <p class="text-xs uppercase tracking-[0.28em] text-muted font-bold">Microsite URL</p>
+                  <a id="successMicrosite" href="#" target="_blank" class="mt-2 block text-lg font-semibold text-primary break-all"></a>
+                  <button id="copyMicrositeBtn" type="button" class="action-btn btn-copy-action mt-4 px-4 py-3 text-sm inline-flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[18px]">content_copy</span>
+                    Copy Link
+                  </button>
+                </div>
+                <div class="rounded-[24px] bg-surface-low p-5">
+                  <p class="text-xs uppercase tracking-[0.28em] text-muted font-bold">Admin Login</p>
+                  <a id="successAdminLogin" href="#" target="_blank" class="mt-2 block text-lg font-semibold text-primary break-all"></a>
+                </div>
+                <div class="rounded-[24px] bg-surface-low p-5">
+                  <p class="text-xs uppercase tracking-[0.28em] text-muted font-bold">Credentials Reminder</p>
+                  <p id="successCredentials" class="mt-2 text-base text-ink"></p>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                  <a href="/updated_dashboard_with_expanded_temples_and_feedback/code.html" class="action-btn btn-back-action px-4 py-3 text-sm">Return to Main Site</a>
+                  <a id="openMicrositeBtn" href="#" target="_blank" class="action-btn btn-primary-action px-4 py-3 text-sm">Open Microsite</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 hidden md:flex flex-col-reverse sm:flex-row gap-3 justify-between">
+          <button id="prevBtn" type="button" class="action-btn btn-back-action px-5 py-3 text-sm">Previous Step</button>
+          <button id="nextBtn" type="button" class="action-btn btn-primary-action px-5 py-3 text-sm">Next Step</button>
+        </div>
+      </section>
+
+      <aside class="space-y-6">
+        <div class="wizard-card rounded-[28px] p-5">
+          <div class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Live Card Preview</div>
+          <div id="liveTempleCard" class="preview-hero rounded-[28px] p-5 text-white mt-4">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <p class="text-xs uppercase tracking-[0.24em] text-white/70 font-bold">Registered Temple</p>
+                <h3 id="sideTempleName" class="text-2xl font-extrabold mt-3">Temple Name</h3>
+                <p id="sideTempleDeity" class="text-sm text-white/85 mt-2">Deity name and city will appear here.</p>
+              </div>
+              <div id="sideLogo" class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center text-xl overflow-hidden">
+                <img src="/assets/news/logo.png" alt="Divya Darshan Logo" class="h-10 w-auto object-contain" />
+              </div>
+            </div>
+            <div class="mt-5 rounded-[22px] bg-white/12 p-4 backdrop-blur-md">
+              <p id="sideTagline" class="text-sm leading-relaxed text-white/88">Your temple tagline will appear here after Step 2.</p>
+              <div class="mt-4 flex flex-wrap gap-2">
+                <span class="rounded-full px-3 py-2 text-xs font-bold bg-white/16">Microsite</span>
+                <span class="rounded-full px-3 py-2 text-xs font-bold bg-white/16">Booking</span>
+                <span class="rounded-full px-3 py-2 text-xs font-bold bg-white/16">QR Ready</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wizard-card rounded-[28px] p-5">
+          <div class="text-xs uppercase tracking-[0.28em] font-bold text-primary/70">Launch Checklist</div>
+          <div class="mt-4 space-y-3 text-sm">
+            <div class="rounded-[20px] bg-surface-low p-4"><span id="checkIdentity" class="font-semibold text-muted">Temple identity pending</span></div>
+            <div class="rounded-[20px] bg-surface-low p-4"><span id="checkLocation" class="font-semibold text-muted">Location not completed yet</span></div>
+            <div class="rounded-[20px] bg-surface-low p-4"><span id="checkAdmin" class="font-semibold text-muted">Admin credentials not set</span></div>
+            <div class="rounded-[20px] bg-surface-low p-4"><span id="checkFeatures" class="font-semibold text-muted">Choose at least one live feature</span></div>
+          </div>
+        </div>
+      </aside>
+      </div>
+
+      <footer class="mt-8 mb-10 rounded-[32px] bg-white shadow-divine px-5 md:px-8 py-6 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <img src="/assets/news/logo.png" alt="Divya Darshan Logo" class="h-12 w-auto object-contain" />
+          <div>
+            <p class="font-manrope font-extrabold text-lg text-primary">Divya Darshan</p>
+            <p class="text-xs text-on-surface-variant">Temple Microsite Registration Portal</p>
+          </div>
+        </div>
+        <p class="text-xs text-on-surface-variant tracking-wide text-center md:text-right">Use your temple’s brand, launch the microsite, and receive a functional QR code in the same flow.</p>
+      </footer>
+    </div>
+  </main>
+
+  <div class="mobile-bottom-bar lg:hidden fixed bottom-0 inset-x-0 z-40 px-4 py-3">
+    <div class="grid grid-cols-3 gap-3">
+      <button id="mobilePrevBtn" type="button" class="action-btn btn-back-action px-3 py-3 text-xs">Back</button>
+      <button id="mobileDraftBtn" type="button" class="action-btn btn-draft-action px-3 py-3 text-xs">Save Draft</button>
+      <button id="mobileNextBtn" type="button" class="action-btn btn-primary-action px-3 py-3 text-xs">Next</button>
+    </div>
+  </div>
+
+  <div id="toastStack" class="fixed bottom-4 right-4 z-50 space-y-3"></div>
+
+  <script>
+    const APP_LOGO = "/assets/news/logo.png";
+    const STEP_META = [
+      "Welcome", "Heritage", "Location", "Map Pin", "Reach", "Admin", "Social", "Branding", "Images", "Timings",
+      "Entry", "Sevas", "Prasadam", "Facilities", "Features", "Donations", "Events", "FAQs", "Review", "Launch"
+    ];
+
+    const FAQ_SEED = [
+      { question: "What are the temple timings?", answer: "Temple timings vary by darshan session and festival schedule." },
+      { question: "Is photography allowed inside the temple?", answer: "Photography permissions depend on the sanctum and temple rules." },
+      { question: "Is there parking available on-site?", answer: "Parking availability and fees are shared on the temple microsite." },
+      { question: "What is the dress code for darshan?", answer: "Pilgrims are requested to wear traditional or modest attire." },
+      { question: "Can prasadam be ordered online?", answer: "If the temple enables online prasadam ordering, it will appear in the microsite." }
+    ];
+
+    const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const ENTRY_TOGGLES = [
+      { field: "id_required", title: "ID Required", desc: "Pilgrims must carry valid identity proof." },
+      { field: "photography_allowed", title: "Photography Allowed", desc: "Allow camera use in approved areas." },
+      { field: "mobile_allowed", title: "Mobile Phones Allowed", desc: "Permit phones beyond the outer security gate." }
+    ];
+    const FACILITY_META = [
+      ["parking", "Parking"], ["ev_charging", "EV Charging"], ["cloak_room", "Cloak Room"], ["wheelchair", "Wheelchair Access"],
+      ["annadanam", "Annadanam"], ["accommodation", "Accommodation"], ["medical", "Medical Aid"], ["atm", "ATM"],
+      ["drinking_water", "Drinking Water"], ["restrooms", "Restrooms"], ["devadasimath", "Devasthanam Math"]
+    ];
+    const FEATURE_META = [
+      ["darshan_booking", "Darshan Booking"], ["prasadam_order", "Prasadam Online Order"], ["donation", "Donation Portal"],
+      ["travel_planner", "AI Travel Planner"], ["live_crowd", "Live Crowd Meter"], ["virtual_tour", "Virtual Tour"],
+      ["news_updates", "News and Updates"], ["volunteer_signup", "Volunteer Signup"], ["events_calendar", "Events Calendar"]
+    ];
+
+    const state = {
+      temple_name: "",
+      slug: "",
+      temple_type: "",
+      deity_name: "",
+      established_year: "",
+      trust_name: "",
+      tagline: "",
+      address_line1: "",
+      address_line2: "",
+      city: "",
+      state: "",
+      pincode: "",
+      country: "India",
+      latitude: "",
+      longitude: "",
+      google_maps_url: "",
+      nearest_railway: "",
+      nearest_airport: "",
+      nearest_bus_stop: "",
+      admin_email: "",
+      admin_phone: "",
+      admin_password: "",
+      website_url: "",
+      social_facebook: "",
+      social_instagram: "",
+      social_youtube: "",
+      primary_color: "#E65100",
+      secondary_color: "#F59E0B",
+      accent_color: "#10B981",
+      logo_url: "",
+      hero_image_url: "",
+      gallery_urls: [],
+      darshan_timings: DAYS.map((day) => ({
+        day,
+        open: "06:00",
+        close: "20:00",
+        closed: false,
+        sessions: [
+          { label: "Morning", start: "06:00", end: "11:00" },
+          { label: "Afternoon", start: "12:00", end: "15:00" },
+          { label: "Evening", start: "17:00", end: "20:00" }
+        ]
+      })),
+      entry_fee_general: 0,
+      entry_fee_vip: 0,
+      entry_fee_child: 0,
+      dress_code: "",
+      id_required: false,
+      photography_allowed: true,
+      mobile_allowed: true,
+      sevas: [],
+      skipSevas: false,
+      prasadam_counter_open: true,
+      prasadam_online_order: false,
+      prasadam_items: [],
+      facilities: {},
+      parking_capacity: "",
+      parking_fee_2w: "",
+      parking_fee_4w: "",
+      accommodation_details: "",
+      annadanam_timings: "",
+      features_enabled: {
+        darshan_booking: true,
+        prasadam_order: false,
+        donation: false,
+        travel_planner: false,
+        live_crowd: false,
+        virtual_tour: false,
+        news_updates: false,
+        volunteer_signup: false,
+        events_calendar: false
+      },
+      donation_enabled: true,
+      donation_upi_id: "",
+      donation_bank_name: "",
+      donation_account_no: "",
+      donation_ifsc: "",
+      donation_causes: [
+        { name: "Temple Maintenance", target_amount: 500000, raised: 0 }
+      ],
+      events: [],
+      faqs: FAQ_SEED.map((item) => ({ ...item })),
+      live_stream_url: "",
+      virtual_tour_url: ""
+    };
+
+    let currentStep = 1;
+    let slugCheckTimer = null;
+    let slugIsAvailable = null;
+    let map;
+    let marker;
+
+    const byId = (id) => document.getElementById(id);
+
+    function showToast(message, kind = "info") {
+      const el = document.createElement("div");
+      const bg = kind === "success" ? "bg-emerald-500" : kind === "error" ? "bg-rose-500" : "bg-primary";
+      el.className = `toast rounded-2xl ${bg} text-white px-4 py-3 shadow-divine max-w-sm`;
+      el.textContent = message;
+      byId("toastStack").appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(8px)";
+        setTimeout(() => el.remove(), 180);
+      }, 3000);
+    }
+
+    function syncStaticFields() {
+      document.querySelectorAll("[data-field]").forEach((input) => {
+        const field = input.dataset.field;
+        const value = state[field];
+        if (input.type === "checkbox") input.checked = Boolean(value);
+        else input.value = value ?? "";
+      });
+      byId("adminPassword").value = state.admin_password || "";
+      byId("adminPasswordConfirm").value = state.admin_password || "";
+      byId("skipSevasToggle").checked = Boolean(state.skipSevas);
+      refreshPreview();
+    }
+
+    function wireStaticBindings() {
+      document.querySelectorAll("[data-field]").forEach((input) => {
+        input.addEventListener("input", (event) => {
+          const field = event.target.dataset.field;
+          let value = event.target.value;
+          if (field === "slug") value = slugify(value);
+          if (field === "donation_enabled") value = value === "true";
+          state[field] = value;
+          if (field === "temple_name" && !state.slug) {
+            state.slug = slugify(value);
+            byId("slugInput").value = state.slug;
+          }
+          if (field === "slug" || field === "temple_name") scheduleSlugCheck();
+          refreshPreview();
+        });
+      });
+
+      byId("adminPassword").addEventListener("input", (event) => {
+        state.admin_password = event.target.value;
+      });
+
+      byId("saveDraftBtn").addEventListener("click", saveDraft);
+      byId("mobileDraftBtn").addEventListener("click", saveDraft);
+      byId("checkSlugBtn").addEventListener("click", () => checkSlugAvailability(true));
+      byId("checkSlugBtn").type = "button";
+      byId("checkSlugBtn").addEventListener("keydown", (event) => event.preventDefault());
+      byId("logoUpload").addEventListener("change", (event) => handleFileUpload(event.target.files[0], "logo_url", "logoPreview"));
+      byId("heroUpload").addEventListener("change", (event) => handleFileUpload(event.target.files[0], "hero_image_url", "heroPreview"));
+      byId("galleryUpload").addEventListener("change", handleGalleryUpload);
+      byId("addSevaBtn").addEventListener("click", () => {
+        state.sevas.push({ name: "", description: "", price: "", duration_min: "", slots_per_day: "" });
+        renderSevas();
+      });
+      byId("skipSevasToggle").addEventListener("change", (event) => {
+        state.skipSevas = event.target.checked;
+      });
+      byId("addPrasadamBtn").addEventListener("click", () => {
+        state.prasadam_items.push({ name: "", price: "", unit: "", available: true, image_url: "" });
+        renderPrasadam();
+      });
+      byId("addCauseBtn").addEventListener("click", () => {
+        state.donation_causes.push({ name: "", target_amount: "", raised: 0 });
+        renderCauses();
+      });
+      byId("addEventBtn").addEventListener("click", () => {
+        state.events.push({ title: "", date: "", description: "", image_url: "" });
+        renderEvents();
+      });
+      byId("addFaqBtn").addEventListener("click", () => {
+        state.faqs.push({ question: "", answer: "" });
+        renderFaqs();
+      });
+      byId("detectLocationBtn").addEventListener("click", detectCurrentLocation);
+      byId("copyTimingsBtn").addEventListener("click", copyMondayToAllDays);
+      byId("prevBtn").addEventListener("click", prevStep);
+      byId("mobilePrevBtn").addEventListener("click", prevStep);
+      byId("nextBtn").addEventListener("click", nextStep);
+      byId("mobileNextBtn").addEventListener("click", nextStep);
+      byId("submitTempleBtn").addEventListener("click", submitTempleProfile);
+      byId("downloadQrBtn").addEventListener("click", downloadQrImage);
+      byId("copyMicrositeBtn").addEventListener("click", copyMicrositeLink);
+    }
+
+    function slugify(value) {
+      return String(value || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 80);
+    }
+
+    function scheduleSlugCheck() {
+      const nextSlug = state.slug || slugify(state.temple_name);
+      if (!state.slug && nextSlug) {
+        state.slug = nextSlug;
+        byId("slugInput").value = state.slug;
+      }
+      refreshPreview();
+      clearTimeout(slugCheckTimer);
+      slugCheckTimer = setTimeout(() => checkSlugAvailability(false), 450);
+    }
+
+    async function checkSlugAvailability(showToastMessage) {
+      if (!state.slug) return;
+      byId("slugStatus").textContent = "Checking slug availability...";
+      try {
+        const res = await fetch(`/api/temple/check-slug/${encodeURIComponent(state.slug)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Unable to check slug");
+        slugIsAvailable = Boolean(data.available);
+        byId("slugStatus").textContent = slugIsAvailable ? "Slug is available and ready to use." : "That slug is already taken. Please choose another.";
+        byId("slugStatus").className = slugIsAvailable ? "text-emerald-600" : "text-rose-600";
+        if (showToastMessage) showToast(slugIsAvailable ? "Slug is available." : "This slug is already taken.", slugIsAvailable ? "success" : "error");
+      } catch (error) {
+        byId("slugStatus").textContent = error.message;
+        byId("slugStatus").className = "text-rose-600";
+      }
+    }
+
+    function showView(stepId) {
+      document.querySelectorAll(".step-panel").forEach((panel) => panel.classList.remove("active"));
+      byId(stepId)?.classList.add("active");
+    }
+
+    function refreshProgress() {
+      const percent = Math.round((currentStep / STEP_META.length) * 100);
+      byId("progressLabel").textContent = `Step ${currentStep} of ${STEP_META.length}`;
+      byId("progressPercent").textContent = `${percent}%`;
+      byId("progressFill").style.width = `${percent}%`;
+      showView(`step-${currentStep}`);
+      document.querySelectorAll(".step-pill").forEach((pill, index) => {
+        pill.classList.toggle("active", index + 1 === currentStep);
+        pill.classList.toggle("done", index + 1 < currentStep);
+      });
+      document.querySelectorAll(".wizard-dot").forEach((dot, index) => {
+        dot.classList.toggle("active", index + 1 === currentStep);
+        dot.classList.toggle("done", index + 1 < currentStep);
+      });
+      byId("prevBtn").disabled = currentStep === 1;
+      byId("prevBtn").classList.toggle("opacity-50", currentStep === 1);
+      byId("mobilePrevBtn").disabled = currentStep === 1;
+      byId("mobilePrevBtn").classList.toggle("opacity-50", currentStep === 1);
+      byId("nextBtn").classList.toggle("hidden", currentStep === STEP_META.length);
+      byId("mobileNextBtn").classList.toggle("hidden", currentStep === STEP_META.length);
+      if (currentStep === 19) showReviewSkeletonThenRender();
+      if (currentStep === 20) renderReview();
+    }
+
+    function buildBreadcrumbs() {
+      byId("stepBreadcrumbs").innerHTML = STEP_META.map((label, index) => `
+        <button type="button" class="step-pill rounded-full bg-white/70 px-4 py-2 text-sm font-semibold text-muted whitespace-nowrap" data-step-target="${index + 1}">
+          ${index + 1}. ${label}
+        </button>
+      `).join("");
+      byId("stepDots").innerHTML = STEP_META.map((_, index) => `<span class="wizard-dot ${index === 0 ? "active" : ""}"></span>`).join("");
+      byId("stepBreadcrumbs").querySelectorAll("[data-step-target]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (Number(btn.dataset.stepTarget) <= currentStep || validateStep(currentStep)) {
+            currentStep = Number(btn.dataset.stepTarget);
+            refreshProgress();
+          }
+        });
+      });
+    }
+
+    function nextStep() {
+      if (!validateStep(currentStep)) return;
+      currentStep = Math.min(STEP_META.length, currentStep + 1);
+      refreshProgress();
+    }
+
+    function prevStep() {
+      currentStep = Math.max(1, currentStep - 1);
+      refreshProgress();
+    }
+
+    function showReviewSkeletonThenRender() {
+      const loading = byId("reviewLoadingState");
+      const summary = byId("reviewSummary");
+      loading.classList.remove("hidden");
+      summary.classList.add("hidden");
+      window.clearTimeout(window.__reviewRenderTimer);
+      window.__reviewRenderTimer = window.setTimeout(() => {
+        renderReview();
+        loading.classList.add("hidden");
+        summary.classList.remove("hidden");
+      }, 360);
+    }
+
+    function validateStep(step) {
+      const nowYear = new Date().getFullYear();
+      if (step === 1) {
+        if (!state.temple_name || !state.slug) return showValidation("Temple name and slug are required.");
+        if (slugIsAvailable === false) return showValidation("Please choose an available slug.");
+      }
+      if (step === 2 && state.established_year && Number(state.established_year) > nowYear) return showValidation("Established year cannot be in the future.");
+      if (step === 3 && state.pincode && !/^\d{6}$/.test(String(state.pincode))) return showValidation("Pincode must be exactly 6 digits.");
+      if (step === 4 && (!state.latitude || !state.longitude)) return showValidation("Please drop the temple pin on the map.");
+      if (step === 5 && state.google_maps_url && !/^https?:\/\//i.test(state.google_maps_url)) return showValidation("Google Maps URL must be a valid URL.");
+      if (step === 6) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.admin_email || "")) return showValidation("Please enter a valid admin email.");
+        if ((state.admin_password || "").length < 8) return showValidation("Admin password must be at least 8 characters.");
+        if (state.admin_password !== byId("adminPasswordConfirm").value) return showValidation("Password confirmation does not match.");
+      }
+      if (step === 10) {
+        const configured = state.darshan_timings.some((item) => !item.closed);
+        if (!configured) return showValidation("Configure timings for at least one day.");
+      }
+      if (step === 11) {
+        const fees = [state.entry_fee_general, state.entry_fee_vip, state.entry_fee_child];
+        if (fees.some((value) => Number(value) < 0)) return showValidation("Entry fees cannot be negative.");
+      }
+      if (step === 12 && !state.skipSevas && state.sevas.length === 0) return showValidation("Add at least one seva or use the skip toggle.");
+      if (step === 15 && !state.features_enabled.darshan_booking) return showValidation("Darshan Booking must stay enabled for launch.");
+      if (step === 16 && state.donation_upi_id && !/^[\w.\-]{2,}@[a-z]{2,}$/i.test(state.donation_upi_id)) return showValidation("Please enter a valid UPI ID or leave it blank.");
+      if (step === 17) {
+        const today = new Date().toISOString().slice(0, 10);
+        const invalid = state.events.find((item) => item.date && item.date < today);
+        if (invalid) return showValidation("Events should be scheduled for today or later.");
+      }
+      return true;
+    }
+
+    function showValidation(message) {
+      showToast(message, "error");
+      return false;
+    }
+
+    async function handleFileUpload(file, field, previewId) {
+      if (!file) return;
+      if (!/image\/(png|jpeg|webp)/.test(file.type)) return showToast("Only JPG, PNG, and WEBP images are allowed.", "error");
+      const dataUrl = await readFileAsDataUrl(file);
+      state[field] = dataUrl;
+      const preview = byId(previewId);
+      preview.innerHTML = `<img src="${dataUrl}" alt="" class="w-full h-full object-cover rounded-[20px]" />`;
+      refreshPreview();
+    }
+
+    async function handleGalleryUpload(event) {
+      const files = Array.from(event.target.files || []).slice(0, 10);
+      const uploads = [];
+      for (const file of files) {
+        if (!/image\/(png|jpeg|webp)/.test(file.type)) continue;
+        uploads.push(readFileAsDataUrl(file));
+      }
+      state.gallery_urls = await Promise.all(uploads);
+      renderGalleryPreview();
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderGalleryPreview() {
+      byId("galleryPreview").innerHTML = state.gallery_urls.length
+        ? state.gallery_urls.map((src) => `<img src="${src}" class="h-24 w-full object-cover rounded-[18px] shadow-divine" alt="" />`).join("")
+        : `<div class="col-span-full rounded-[20px] bg-white p-6 text-center text-muted">No gallery images selected</div>`;
+      refreshPreview();
+    }
+
+    function renderTimingGrid() {
+      byId("timingsGrid").innerHTML = state.darshan_timings.map((dayBlock, dayIndex) => `
+        <div class="rounded-[24px] bg-surface-low p-5">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h3 class="text-xl font-extrabold">${dayBlock.day}</h3>
+              <p class="text-sm text-muted">Set main opening hours and the public-facing sessions.</p>
+            </div>
+            <label class="flex items-center gap-3 text-sm font-semibold">
+              <input type="checkbox" ${dayBlock.closed ? "checked" : ""} data-day-closed="${dayIndex}" class="rounded text-primary focus:ring-primary" />
+              Closed this day
+            </label>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5 ${dayBlock.closed ? "opacity-45 pointer-events-none" : ""}">
+            <label class="grid gap-2">
+              <span class="text-sm font-semibold">Open</span>
+              <input class="field" type="time" value="${dayBlock.open}" data-day-open="${dayIndex}" />
+            </label>
+            <label class="grid gap-2">
+              <span class="text-sm font-semibold">Close</span>
+              <input class="field" type="time" value="${dayBlock.close}" data-day-close="${dayIndex}" />
+            </label>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-5 ${dayBlock.closed ? "opacity-45 pointer-events-none" : ""}">
+            ${dayBlock.sessions.map((session, sessionIndex) => `
+              <div class="rounded-[20px] bg-white p-4 shadow-divine">
+                <label class="grid gap-2">
+                  <span class="text-xs uppercase tracking-[0.22em] text-muted font-bold">Label</span>
+                  <input class="field" value="${session.label}" data-session-label="${dayIndex}:${sessionIndex}" />
+                </label>
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-3 mt-3">
+                  <label class="grid gap-2">
+                    <span class="text-xs uppercase tracking-[0.22em] text-muted font-bold">Start</span>
+                    <input class="field" type="time" value="${session.start}" data-session-start="${dayIndex}:${sessionIndex}" />
+                  </label>
+                  <label class="grid gap-2">
+                    <span class="text-xs uppercase tracking-[0.22em] text-muted font-bold">End</span>
+                    <input class="field" type="time" value="${session.end}" data-session-end="${dayIndex}:${sessionIndex}" />
+                  </label>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+
+      document.querySelectorAll("[data-day-closed]").forEach((input) => input.addEventListener("change", (event) => {
+        state.darshan_timings[Number(event.target.dataset.dayClosed)].closed = event.target.checked;
+        renderTimingGrid();
+      }));
+      document.querySelectorAll("[data-day-open]").forEach((input) => input.addEventListener("input", (event) => {
+        state.darshan_timings[Number(event.target.dataset.dayOpen)].open = event.target.value;
+      }));
+      document.querySelectorAll("[data-day-close]").forEach((input) => input.addEventListener("input", (event) => {
+        state.darshan_timings[Number(event.target.dataset.dayClose)].close = event.target.value;
+      }));
+      document.querySelectorAll("[data-session-label],[data-session-start],[data-session-end]").forEach((input) => input.addEventListener("input", (event) => {
+        const [dayIndex, sessionIndex] = (event.target.dataset.sessionLabel || event.target.dataset.sessionStart || event.target.dataset.sessionEnd).split(":").map(Number);
+        const session = state.darshan_timings[dayIndex].sessions[sessionIndex];
+        if (event.target.dataset.sessionLabel) session.label = event.target.value;
+        if (event.target.dataset.sessionStart) session.start = event.target.value;
+        if (event.target.dataset.sessionEnd) session.end = event.target.value;
+      }));
+    }
+
+    function renderEntryToggles() {
+      byId("entryToggles").innerHTML = ENTRY_TOGGLES.map((item) => `
+        <button type="button" class="toggle-card rounded-[24px] bg-surface-low p-5 text-left ${state[item.field] ? "active" : ""}" data-entry-toggle="${item.field}">
+          <p class="text-base font-extrabold">${item.title}</p>
+          <p class="text-sm mt-2 text-muted">${item.desc}</p>
+        </button>
+      `).join("");
+      document.querySelectorAll("[data-entry-toggle]").forEach((button) => button.addEventListener("click", () => {
+        const field = button.dataset.entryToggle;
+        state[field] = !state[field];
+        renderEntryToggles();
+      }));
+    }
+
+    function renderSevas() {
+      byId("sevasList").innerHTML = state.sevas.length
+        ? state.sevas.map((item, index) => `
+          <div class="rounded-[24px] bg-surface-low p-5">
+            <div class="flex items-center justify-between gap-4 mb-4">
+              <h3 class="text-xl font-extrabold">Seva ${index + 1}</h3>
+              <button type="button" class="text-rose-600 font-semibold" data-remove-seva="${index}">Remove</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <input class="field" placeholder="Seva name" value="${item.name || ""}" data-seva-name="${index}" />
+              <input class="field" placeholder="Price" type="number" min="0" step="0.01" value="${item.price || ""}" data-seva-price="${index}" />
+              <input class="field" placeholder="Duration (minutes)" type="number" min="0" value="${item.duration_min || ""}" data-seva-duration="${index}" />
+              <input class="field" placeholder="Slots per day" type="number" min="0" value="${item.slots_per_day || ""}" data-seva-slots="${index}" />
+              <textarea class="field md:col-span-2 min-h-[110px]" placeholder="Description" data-seva-description="${index}">${item.description || ""}</textarea>
+            </div>
+          </div>
+        `).join("")
+        : `<div class="rounded-[24px] bg-surface-low p-5 text-sm text-muted">No sevas added yet.</div>`;
+
+      bindArrayInputs("seva", state.sevas, renderSevas);
+    }
+
+    function renderPrasadam() {
+      byId("prasadamToggles").innerHTML = [
+        ["prasadam_counter_open", "Counter Open", "Enable the physical prasadam counter."],
+        ["prasadam_online_order", "Online Orders", "Allow pilgrims to place pickup orders online."]
+      ].map((item) => `
+        <button type="button" class="toggle-card rounded-[24px] bg-surface-low p-5 text-left ${state[item[0]] ? "active" : ""}" data-prasadam-toggle="${item[0]}">
+          <p class="text-base font-extrabold">${item[1]}</p>
+          <p class="text-sm mt-2 text-muted">${item[2]}</p>
+        </button>
+      `).join("");
+      document.querySelectorAll("[data-prasadam-toggle]").forEach((button) => button.addEventListener("click", () => {
+        const field = button.dataset.prasadamToggle;
+        state[field] = !state[field];
+        renderPrasadam();
+      }));
+
+      byId("prasadamList").innerHTML = state.prasadam_items.length
+        ? state.prasadam_items.map((item, index) => `
+          <div class="rounded-[24px] bg-surface-low p-5">
+            <div class="flex items-center justify-between gap-4 mb-4">
+              <h3 class="text-xl font-extrabold">Prasadam Item ${index + 1}</h3>
+              <button type="button" class="text-rose-600 font-semibold" data-remove-prasadam="${index}">Remove</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <input class="field" placeholder="Item name" value="${item.name || ""}" data-prasadam-name="${index}" />
+              <input class="field" placeholder="Price" type="number" min="0" step="0.01" value="${item.price || ""}" data-prasadam-price="${index}" />
+              <input class="field" placeholder="Unit" value="${item.unit || ""}" data-prasadam-unit="${index}" />
+              <input class="field" placeholder="Image URL" value="${item.image_url || ""}" data-prasadam-image="${index}" />
+            </div>
+            <label class="mt-4 flex items-center gap-3 text-sm font-semibold">
+              <input type="checkbox" class="rounded text-primary focus:ring-primary" ${item.available !== false ? "checked" : ""} data-prasadam-available="${index}" />
+              Item currently available
+            </label>
+          </div>
+        `).join("")
+        : `<div class="rounded-[24px] bg-surface-low p-5 text-sm text-muted">No prasadam items added yet.</div>`;
+
+      bindArrayInputs("prasadam", state.prasadam_items, renderPrasadam);
+    }
+
+    function renderFacilities() {
+      byId("facilitiesGrid").innerHTML = `
+        ${FACILITY_META.map(([field, label]) => `
+          <button type="button" class="choice-card rounded-[24px] bg-surface-low p-5 text-left ${state.facilities[field] ? "active" : ""}" data-facility-toggle="${field}">
+            <p class="text-base font-extrabold">${label}</p>
+            <p class="text-sm mt-2 text-muted">${state.facilities[field] ? "Enabled on the microsite." : "Tap to enable for pilgrims."}</p>
+          </button>
+        `).join("")}
+        <label class="grid gap-2 rounded-[24px] bg-surface-low p-5">
+          <span class="text-sm font-semibold">Parking Capacity</span>
+          <input class="field" type="number" min="0" data-field="parking_capacity" value="${state.parking_capacity || ""}" />
+        </label>
+        <label class="grid gap-2 rounded-[24px] bg-surface-low p-5">
+          <span class="text-sm font-semibold">Parking Fee 2W</span>
+          <input class="field" type="number" min="0" step="0.01" data-field="parking_fee_2w" value="${state.parking_fee_2w || ""}" />
+        </label>
+        <label class="grid gap-2 rounded-[24px] bg-surface-low p-5">
+          <span class="text-sm font-semibold">Parking Fee 4W</span>
+          <input class="field" type="number" min="0" step="0.01" data-field="parking_fee_4w" value="${state.parking_fee_4w || ""}" />
+        </label>
+        <label class="grid gap-2 rounded-[24px] bg-surface-low p-5">
+          <span class="text-sm font-semibold">Annadanam Timings</span>
+          <input class="field" data-field="annadanam_timings" value="${state.annadanam_timings || ""}" />
+        </label>
+        <label class="grid gap-2 rounded-[24px] bg-surface-low p-5 md:col-span-2">
+          <span class="text-sm font-semibold">Accommodation Details</span>
+          <textarea class="field min-h-[120px]" data-field="accommodation_details">${state.accommodation_details || ""}</textarea>
+        </label>
+      `;
+      document.querySelectorAll("[data-facility-toggle]").forEach((button) => button.addEventListener("click", () => {
+        const key = button.dataset.facilityToggle;
+        state.facilities[key] = !state.facilities[key];
+        renderFacilities();
+      }));
+      document.querySelectorAll("#facilitiesGrid [data-field]").forEach((input) => {
+        input.addEventListener("input", (event) => {
+          state[event.target.dataset.field] = event.target.value;
+          refreshPreview();
+        });
+      });
+    }
+
+    function renderFeatures() {
+      byId("featuresGrid").innerHTML = FEATURE_META.map(([field, label]) => `
+        <button type="button" class="choice-card rounded-[24px] bg-surface-low p-5 text-left ${state.features_enabled[field] ? "active" : ""}" data-feature-toggle="${field}">
+          <p class="text-base font-extrabold">${label}</p>
+          <p class="text-sm mt-2 text-muted">${state.features_enabled[field] ? "This feature will be visible on the microsite." : "Enable to include it on launch."}</p>
+        </button>
+      `).join("");
+      document.querySelectorAll("[data-feature-toggle]").forEach((button) => button.addEventListener("click", () => {
+        const key = button.dataset.featureToggle;
+        if (key === "darshan_booking") return;
+        state.features_enabled[key] = !state.features_enabled[key];
+        renderFeatures();
+        refreshPreview();
+      }));
+    }
+
+    function renderCauses() {
+      byId("causesList").innerHTML = state.donation_causes.map((item, index) => `
+        <div class="rounded-[24px] bg-surface-low p-5">
+          <div class="flex items-center justify-between gap-4 mb-4">
+            <h3 class="text-xl font-extrabold">Cause ${index + 1}</h3>
+            <button type="button" class="text-rose-600 font-semibold" data-remove-cause="${index}">Remove</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input class="field" placeholder="Cause name" value="${item.name || ""}" data-cause-name="${index}" />
+            <input class="field" placeholder="Target Amount" type="number" min="0" step="0.01" value="${item.target_amount || ""}" data-cause-target="${index}" />
+          </div>
+        </div>
+      `).join("");
+      bindArrayInputs("cause", state.donation_causes, renderCauses);
+    }
+
+    function renderEvents() {
+      byId("eventsList").innerHTML = state.events.length
+        ? state.events.map((item, index) => `
+          <div class="rounded-[24px] bg-surface-low p-5">
+            <div class="flex items-center justify-between gap-4 mb-4">
+              <h3 class="text-xl font-extrabold">Event ${index + 1}</h3>
+              <button type="button" class="text-rose-600 font-semibold" data-remove-event="${index}">Remove</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <input class="field" placeholder="Event title" value="${item.title || ""}" data-event-title="${index}" />
+              <input class="field" type="date" value="${item.date || ""}" data-event-date="${index}" />
+              <input class="field md:col-span-2" placeholder="Image URL" value="${item.image_url || ""}" data-event-image="${index}" />
+              <textarea class="field md:col-span-2 min-h-[120px]" placeholder="Description" data-event-description="${index}">${item.description || ""}</textarea>
+            </div>
+          </div>
+        `).join("")
+        : `<div class="rounded-[24px] bg-surface-low p-5 text-sm text-muted">No events added yet.</div>`;
+      bindArrayInputs("event", state.events, renderEvents);
+    }
+
+    function renderFaqs() {
+      byId("faqsList").innerHTML = state.faqs.map((item, index) => `
+        <div class="rounded-[24px] bg-surface-low p-5">
+          <div class="flex items-center justify-between gap-4 mb-4">
+            <h3 class="text-xl font-extrabold">FAQ ${index + 1}</h3>
+            <button type="button" class="text-rose-600 font-semibold" data-remove-faq="${index}">Remove</button>
+          </div>
+          <div class="grid gap-4">
+            <input class="field" placeholder="Question" value="${item.question || ""}" data-faq-question="${index}" />
+            <textarea class="field min-h-[120px]" placeholder="Answer" data-faq-answer="${index}">${item.answer || ""}</textarea>
+          </div>
+        </div>
+      `).join("");
+      bindArrayInputs("faq", state.faqs, renderFaqs);
+    }
+
+    function bindArrayInputs(prefix, target, rerender) {
+      document.querySelectorAll(`[data-remove-${prefix}]`).forEach((button) => button.addEventListener("click", () => {
+        const index = Number(
+          button.dataset.removeSeva ??
+          button.dataset.removePrasadam ??
+          button.dataset.removeCause ??
+          button.dataset.removeEvent ??
+          button.dataset.removeFaq
+        );
+        target.splice(index, 1);
+        rerender();
+      }));
+
+      if (prefix === "seva") {
+        document.querySelectorAll("[data-seva-name],[data-seva-price],[data-seva-duration],[data-seva-slots],[data-seva-description]").forEach((input) => input.addEventListener("input", (event) => {
+          const [kind, index] = Object.entries(event.target.dataset).find(([key]) => key.startsWith("seva"));
+          const idx = Number(index);
+          const map = { sevaName: "name", sevaPrice: "price", sevaDuration: "duration_min", sevaSlots: "slots_per_day", sevaDescription: "description" };
+          target[idx][map[kind]] = event.target.value;
+        }));
+      }
+
+      if (prefix === "prasadam") {
+        document.querySelectorAll("[data-prasadam-name],[data-prasadam-price],[data-prasadam-unit],[data-prasadam-image],[data-prasadam-available]").forEach((input) => {
+          const handler = () => {
+            const idx = Number(
+              input.dataset.prasadamName ||
+              input.dataset.prasadamPrice ||
+              input.dataset.prasadamUnit ||
+              input.dataset.prasadamImage ||
+              input.dataset.prasadamAvailable
+            );
+            if (input.dataset.prasadamName !== undefined) target[idx].name = input.value;
+            if (input.dataset.prasadamPrice !== undefined) target[idx].price = input.value;
+            if (input.dataset.prasadamUnit !== undefined) target[idx].unit = input.value;
+            if (input.dataset.prasadamImage !== undefined) target[idx].image_url = input.value;
+            if (input.dataset.prasadamAvailable !== undefined) target[idx].available = input.checked;
+          };
+          input.addEventListener(input.type === "checkbox" ? "change" : "input", handler);
+        });
+      }
+
+      if (prefix === "cause") {
+        document.querySelectorAll("[data-cause-name],[data-cause-target]").forEach((input) => input.addEventListener("input", () => {
+          const idx = Number(input.dataset.causeName || input.dataset.causeTarget);
+          if (input.dataset.causeName !== undefined) target[idx].name = input.value;
+          if (input.dataset.causeTarget !== undefined) target[idx].target_amount = input.value;
+        }));
+      }
+
+      if (prefix === "event") {
+        document.querySelectorAll("[data-event-title],[data-event-date],[data-event-image],[data-event-description]").forEach((input) => input.addEventListener("input", () => {
+          const idx = Number(input.dataset.eventTitle || input.dataset.eventDate || input.dataset.eventImage || input.dataset.eventDescription);
+          if (input.dataset.eventTitle !== undefined) target[idx].title = input.value;
+          if (input.dataset.eventDate !== undefined) target[idx].date = input.value;
+          if (input.dataset.eventImage !== undefined) target[idx].image_url = input.value;
+          if (input.dataset.eventDescription !== undefined) target[idx].description = input.value;
+        }));
+      }
+
+      if (prefix === "faq") {
+        document.querySelectorAll("[data-faq-question],[data-faq-answer]").forEach((input) => input.addEventListener("input", () => {
+          const idx = Number(input.dataset.faqQuestion || input.dataset.faqAnswer);
+          if (input.dataset.faqQuestion !== undefined) target[idx].question = input.value;
+          if (input.dataset.faqAnswer !== undefined) target[idx].answer = input.value;
+        }));
+      }
+    }
+
+    function capitalize(value) {
+      return value.charAt(0).toUpperCase() + value.slice(1);
+    }
+
+    function renderReview() {
+      const facilities = FACILITY_META.filter(([field]) => state.facilities[field]).map(([, label]) => label);
+      const features = FEATURE_META.filter(([field]) => state.features_enabled[field]).map(([, label]) => label);
+      const qrPreviewUrl = buildTemplePreviewQrUrl();
+      const summaryBlocks = [
+        ["Identity", [state.temple_name, state.deity_name, state.trust_name, state.tagline].filter(Boolean).join(" • ") || "Not provided"],
+        ["Location", [state.address_line1, state.city, state.state, state.pincode].filter(Boolean).join(", ") || "Not provided"],
+        ["Admin", [state.admin_email, state.admin_phone, state.website_url].filter(Boolean).join(" • ") || "Not provided"],
+        ["Timings", `${state.darshan_timings.filter((item) => !item.closed).length} open day(s) configured`],
+        ["Sevas", state.skipSevas ? "Skipped for launch" : `${state.sevas.length} seva(s)`],
+        ["Prasadam", `${state.prasadam_items.length} item(s) • ${state.prasadam_online_order ? "online enabled" : "counter only"}`],
+        ["Facilities", facilities.length ? facilities.join(", ") : "No facilities selected"],
+        ["Features", features.join(", ")],
+        ["Donations", state.donation_enabled ? `${state.donation_causes.length} cause(s)` : "Disabled"],
+        ["Events", `${state.events.length} event(s)`]
+      ];
+      byId("reviewSummary").innerHTML = `
+        <div class="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-6">
+          <div class="grid gap-4">
+            ${summaryBlocks.map(([title, text]) => `
+              <div class="rounded-[24px] bg-surface-low p-5">
+                <p class="text-xs uppercase tracking-[0.24em] text-muted font-bold">${title}</p>
+                <p class="mt-2 text-sm leading-relaxed text-ink">${text}</p>
+              </div>
+            `).join("")}
+          </div>
+          <div class="grid gap-4">
+            <div class="rounded-[28px] p-5 text-white shadow-divine" style="background: linear-gradient(135deg, ${state.primary_color}, ${state.secondary_color});">
+              <p class="text-xs uppercase tracking-[0.24em] text-white/70 font-bold">Microsite Card</p>
+              <h3 class="text-2xl font-extrabold mt-3">${state.temple_name || "Temple Name"}</h3>
+              <p class="text-sm text-white/85 mt-2">${state.tagline || "Your temple tagline will appear here."}</p>
+              <div class="mt-5 rounded-[22px] bg-white/12 p-4 backdrop-blur-md">
+                <p class="text-sm">${[state.city, state.state].filter(Boolean).join(", ") || "Temple location"}</p>
+                <p class="text-sm mt-2">${state.deity_name || "Deity name"}</p>
+                <div class="mt-4 flex flex-wrap gap-2">
+                  ${features.slice(0, 3).map((feature) => `<span class="rounded-full bg-white/16 px-3 py-2 text-xs font-bold">${feature}</span>`).join("")}
+                </div>
+              </div>
+            </div>
+            <div class="rounded-[28px] bg-white shadow-divine p-5">
+              <p class="text-xs uppercase tracking-[0.24em] text-primary font-bold">Temple QR Preview</p>
+              <div class="mt-4 relative">
+                <img src="${qrPreviewUrl}" alt="Temple QR Preview" class="w-full rounded-[24px] bg-surface-low p-3 shadow-divine" />
+                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <div class="w-14 h-14 rounded-[18px] bg-white shadow-divine flex items-center justify-center p-2">
+                    <img src="${APP_LOGO}" alt="Divya Darshan Logo" class="h-9 w-auto object-contain" />
+                  </div>
+                </div>
+              </div>
+              <p class="mt-4 text-sm text-on-surface-variant">A functional QR will be generated for the registered temple and admin immediately after launch.</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function refreshPreview() {
+      const primary = state.primary_color || "#E65100";
+      const secondary = state.secondary_color || "#F59E0B";
+      const accent = state.accent_color || "#10B981";
+      byId("slugPreview").textContent = state.slug || "your-slug";
+      byId("sideTempleName").textContent = state.temple_name || "Temple Name";
+      byId("sideTempleDeity").textContent = [state.deity_name, [state.city, state.state].filter(Boolean).join(", ")].filter(Boolean).join(" • ") || "Deity name and city will appear here.";
+      byId("sideTagline").textContent = state.tagline || "Your temple tagline will appear here after Step 2.";
+      byId("brandTempleName").textContent = state.temple_name || "Temple Name";
+      byId("brandTagline").textContent = state.tagline || "Your temple tagline appears here.";
+      byId("brandPreviewCard").style.background = `linear-gradient(135deg, ${primary}, ${secondary})`;
+      byId("liveTempleCard").style.background = `linear-gradient(135deg, ${primary}, ${secondary})`;
+      byId("brandAccentChip").style.background = `${accent}33`;
+      byId("brandSecondaryChip").style.background = `${secondary}44`;
+      if (state.logo_url) {
+        byId("sideLogo").innerHTML = `<img src="${state.logo_url}" alt="" class="w-full h-full object-cover rounded-2xl" />`;
+      } else {
+        byId("sideLogo").innerHTML = `<img src="${APP_LOGO}" alt="Divya Darshan Logo" class="h-10 w-auto object-contain" />`;
+      }
+      updateChecklist();
+    }
+
+    function updateChecklist() {
+      byId("checkIdentity").textContent = state.temple_name && state.slug ? "Temple identity ready" : "Temple identity pending";
+      byId("checkIdentity").className = state.temple_name && state.slug ? "font-semibold text-emerald-600" : "font-semibold text-muted";
+      byId("checkLocation").textContent = state.city && state.state && state.latitude ? "Location and map pin configured" : "Location not completed yet";
+      byId("checkLocation").className = state.city && state.state && state.latitude ? "font-semibold text-emerald-600" : "font-semibold text-muted";
+      byId("checkAdmin").textContent = state.admin_email && state.admin_password ? "Admin login configured" : "Admin credentials not set";
+      byId("checkAdmin").className = state.admin_email && state.admin_password ? "font-semibold text-emerald-600" : "font-semibold text-muted";
+      const featureCount = FEATURE_META.filter(([field]) => state.features_enabled[field]).length;
+      byId("checkFeatures").textContent = featureCount ? `${featureCount} temple feature(s) enabled` : "Choose at least one live feature";
+      byId("checkFeatures").className = featureCount ? "font-semibold text-emerald-600" : "font-semibold text-muted";
+    }
+
+    function saveDraft() {
+      const key = `ddTempleDraft:${state.slug || "draft"}`;
+      localStorage.setItem(key, JSON.stringify(state));
+      localStorage.setItem("ddTempleDraft:last", key);
+      showToast("Temple draft saved locally.", "success");
+    }
+
+    function loadDraft() {
+      const lastKey = localStorage.getItem("ddTempleDraft:last");
+      if (!lastKey) return;
+      try {
+        const parsed = JSON.parse(localStorage.getItem(lastKey) || "{}");
+        Object.assign(state, parsed);
+        syncStaticFields();
+        renderGalleryPreview();
+        renderTimingGrid();
+        renderEntryToggles();
+        renderSevas();
+        renderPrasadam();
+        renderFacilities();
+        renderFeatures();
+        renderCauses();
+        renderEvents();
+        renderFaqs();
+        if (state.logo_url) byId("logoPreview").innerHTML = `<img src="${state.logo_url}" class="w-full h-full object-cover rounded-[20px]" alt="" />`;
+        if (state.hero_image_url) byId("heroPreview").innerHTML = `<img src="${state.hero_image_url}" class="w-full h-full object-cover rounded-[20px]" alt="" />`;
+      } catch (error) {
+        console.warn("Unable to load temple draft", error);
+      }
+    }
+
+    function initMap() {
+      map = L.map("map").setView([20.5937, 78.9629], 5);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(map);
+      map.on("click", (event) => setMapPoint(event.latlng.lat, event.latlng.lng));
+      if (state.latitude && state.longitude) setMapPoint(Number(state.latitude), Number(state.longitude), true);
+    }
+
+    function setMapPoint(lat, lng, skipFly) {
+      state.latitude = Number(lat).toFixed(7);
+      state.longitude = Number(lng).toFixed(7);
+      byId("latitudeInput").value = state.latitude;
+      byId("longitudeInput").value = state.longitude;
+      if (!marker) {
+        marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+        marker.on("dragend", (event) => {
+          const position = event.target.getLatLng();
+          setMapPoint(position.lat, position.lng, true);
+        });
+      } else {
+        marker.setLatLng([lat, lng]);
+      }
+      if (!skipFly) map.flyTo([lat, lng], 14, { duration: 1.2 });
+      updateChecklist();
+    }
+
+    function detectCurrentLocation() {
+      const button = byId("detectLocationBtn");
+      button.disabled = true;
+      button.innerHTML = `<span class="material-symbols-outlined text-[18px] animate-spin">progress_activity</span> Detecting...`;
+      if (!navigator.geolocation) {
+        button.disabled = false;
+        button.innerHTML = `<span class="material-symbols-outlined text-[18px]">my_location</span> Detect Location`;
+        return showToast("This browser does not support geolocation.", "error");
+      }
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setMapPoint(position.coords.latitude, position.coords.longitude);
+          button.disabled = false;
+          button.innerHTML = `<span class="material-symbols-outlined text-[18px]">my_location</span> Detect Location`;
+          showToast("Temple location detected successfully.", "success");
+        },
+        () => {
+          button.disabled = false;
+          button.innerHTML = `<span class="material-symbols-outlined text-[18px]">my_location</span> Detect Location`;
+          showToast("Unable to detect GPS location. You can place the pin manually.", "error");
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function copyMondayToAllDays() {
+      const monday = state.darshan_timings[0];
+      state.darshan_timings = state.darshan_timings.map((item, index) => (
+        index === 0 ? item : JSON.parse(JSON.stringify({ ...monday, day: item.day }))
+      ));
+      renderTimingGrid();
+      showToast("Monday timings copied across the full week.", "success");
+    }
+
+    function buildTemplePreviewQrUrl() {
+      const origin = window.location.origin || "https://divyadarshan.local";
+      const nextSlug = state.slug || "your-temple";
+      return `https://api.qrserver.com/v1/create-qr-code/?size=400x400&format=png&data=${encodeURIComponent(`${origin}/temple/${nextSlug}`)}`;
+    }
+
+    async function copyMicrositeLink() {
+      const link = byId("successMicrosite").href;
+      if (!link) return;
+      await navigator.clipboard.writeText(link);
+      showToast("Microsite link copied.", "success");
+    }
+
+    async function submitTempleProfile() {
+      if (!validateStep(20)) return;
+      byId("submitTempleBtn").disabled = true;
+      byId("submitState").classList.remove("hidden");
+      byId("submitState").textContent = "Submitting temple profile and generating microsite assets...";
+      byId("successSkeleton").classList.remove("hidden");
+      try {
+        const payload = {
+          ...state,
+          admin_password: state.admin_password,
+          facilities: state.facilities,
+          features_enabled: state.features_enabled,
+          donation_enabled: Boolean(state.donation_enabled),
+          prasadam_items: state.prasadam_items,
+          sevas: state.skipSevas ? [] : state.sevas,
+          events: state.events,
+          faqs: state.faqs
+        };
+        const res = await fetch("/api/temple/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Registration failed");
+        byId("successQr").src = data.qr_code_url;
+        byId("successMicrosite").href = data.microsite_url;
+        byId("successMicrosite").textContent = data.microsite_url;
+        byId("successAdminLogin").href = data.admin_login_url;
+        byId("successAdminLogin").textContent = data.admin_login_url;
+        byId("successCredentials").textContent = `Admin email: ${state.admin_email} • Slug: ${state.slug}. Keep your chosen password secure.`;
+        byId("openMicrositeBtn").href = data.microsite_url;
+        byId("wizardSteps").classList.add("hidden");
+        byId("successScreen").classList.remove("hidden");
+        byId("successSkeleton").classList.add("hidden");
+        byId("prevBtn").classList.add("hidden");
+        byId("nextBtn").classList.add("hidden");
+        byId("mobilePrevBtn").classList.add("hidden");
+        byId("mobileNextBtn").classList.add("hidden");
+        byId("mobileDraftBtn").classList.add("hidden");
+        byId("saveDraftBtn").classList.add("hidden");
+        createSuccessConfetti();
+        localStorage.removeItem(`ddTempleDraft:${state.slug}`);
+        localStorage.removeItem("ddTempleDraft:last");
+        showToast("Temple registered successfully.", "success");
+      } catch (error) {
+        byId("submitState").textContent = error.message;
+        byId("submitTempleBtn").disabled = false;
+        byId("successSkeleton").classList.add("hidden");
+        showToast(error.message, "error");
+      }
+    }
+
+    async function downloadQrImage() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 520;
+      canvas.height = 620;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const qrImg = await loadImage(byId("successQr").src);
+      ctx.drawImage(qrImg, 60, 80, 400, 400);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "rgba(230,81,0,0.15)";
+      ctx.shadowBlur = 16;
+      roundRect(ctx, 190, 210, 140, 140, 28);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      const logo = await loadImage(APP_LOGO);
+      ctx.drawImage(logo, 214, 234, 92, 92);
+
+      ctx.fillStyle = "#E65100";
+      ctx.font = "800 28px Manrope";
+      ctx.textAlign = "center";
+      ctx.fillText(state.temple_name || "Temple QR", 260, 525);
+      ctx.fillStyle = "#596065";
+      ctx.font = "500 18px Inter";
+      ctx.fillText(state.slug || "", 260, 560);
+
+      const href = canvas.toDataURL("image/png");
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = `${(state.temple_name || "temple").replace(/\s+/g, "_")}_QR.png`;
+      link.click();
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    function roundRect(ctx, x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function createSuccessConfetti() {
+      const host = byId("successConfetti");
+      host.innerHTML = "";
+      const colors = ["#E65100", "#F59E0B", "#10B981", "#7B5EA7"];
+      for (let i = 0; i < 30; i += 1) {
+        const piece = document.createElement("span");
+        piece.className = "success-confetti";
+        piece.style.left = `${Math.random() * 100}%`;
+        piece.style.background = colors[i % colors.length];
+        piece.style.animationDelay = `${Math.random() * 0.8}s`;
+        piece.style.transform = `rotate(${Math.random() * 40}deg)`;
+        host.appendChild(piece);
+      }
+    }
+
+    function hydrateDefaults() {
+      buildBreadcrumbs();
+      wireStaticBindings();
+      renderTimingGrid();
+      renderEntryToggles();
+      renderSevas();
+      renderPrasadam();
+      renderFacilities();
+      renderFeatures();
+      renderCauses();
+      renderEvents();
+      renderFaqs();
+      syncStaticFields();
+      loadDraft();
+      refreshProgress();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      hydrateDefaults();
+      initMap();
+    });
+  </script>
+</body>
+</html>
